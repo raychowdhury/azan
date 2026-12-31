@@ -39,7 +39,8 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
       {/* Day selector strip */}
       <div className="day-strip">
         {week.map((day, i) => {
-          const dateObj = new Date(day.date.gregorian.date.split('-').reverse().join('-'));
+          const [dd, mm, yy] = day.date.gregorian.date.split('-').map(Number);
+          const dateObj = new Date(yy, mm - 1, dd);
           const dayLabel = t(`weekday.short.${dateObj.getDay()}`);
           const dayNum = day.date.gregorian.day;
           const isToday = i === 0;
@@ -95,7 +96,8 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
           </thead>
           <tbody>
             {week.map((day, i) => {
-              const dateObj = new Date(day.date.gregorian.date.split('-').reverse().join('-'));
+              const [dd, mm, yy] = day.date.gregorian.date.split('-').map(Number);
+          const dateObj = new Date(yy, mm - 1, dd);
               const dayLabel = t(`weekday.short.${dateObj.getDay()}`);
               const isToday = i === 0;
               return (

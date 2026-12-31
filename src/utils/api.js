@@ -28,30 +28,40 @@ export async function fetchByCoords(lat, lng, method, school = '0') {
   return request(`${BASE}/timings?${params}`, 'Could not fetch prayer times for your location.');
 }
 
+// Which Gregorian month(s) the 7-day view needs. Near the end of the month we
+// also pull the next month so the rolling week can cross the boundary instead
+// of showing only the remaining days (e.g. a single row on the 31st).
+export function weeklyMonths(now = new Date()) {
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const months = [{ month: now.getMonth() + 1, year: now.getFullYear() }];
+  if (now.getDate() + 6 > daysInMonth) {
+    const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    months.push({ month: next.getMonth() + 1, year: next.getFullYear() });
+  }
+  return months;
+}
+
+async function fetchCalendar(endpoint, baseParams, errMsg) {
+  const days = [];
+  for (const { month, year } of weeklyMonths()) {
+    const params = new URLSearchParams({ ...baseParams, month, year });
+    try {
+      const data = await request(`${endpoint}?${params}`, errMsg);
+      if (Array.isArray(data)) days.push(...data);
+    } catch (e) {
+      // The current month must load; a missing next month just trims the tail.
+      if (!days.length) throw e;
+    }
+  }
+  return days;
+}
+
 export async function fetchWeeklyByCity(city, country, method, school = '0') {
-  const now = new Date();
-  const params = new URLSearchParams({
-    city,
-    country: country || '',
-    method,
-    school,
-    month: now.getMonth() + 1,
-    year: now.getFullYear(),
-  });
-  return request(`${BASE}/calendarByCity?${params}`, 'Could not fetch weekly prayer times.');
+  return fetchCalendar(`${BASE}/calendarByCity`, { city, country: country || '', method, school }, 'Could not fetch weekly prayer times.');
 }
 
 export async function fetchWeeklyByCoords(lat, lng, method, school = '0') {
-  const now = new Date();
-  const params = new URLSearchParams({
-    latitude: lat,
-    longitude: lng,
-    method,
-    school,
-    month: now.getMonth() + 1,
-    year: now.getFullYear(),
-  });
-  return request(`${BASE}/calendar?${params}`, 'Could not fetch weekly prayer times.');
+  return fetchCalendar(`${BASE}/calendar`, { latitude: lat, longitude: lng, method, school }, 'Could not fetch weekly prayer times.');
 }
 
 // Nominatim (OpenStreetMap) city autocomplete. Free, no API key.
