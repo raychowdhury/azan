@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { formatTime, PRAYERS } from '../utils/prayers';
+import { localizeDigits } from '../utils/digits';
 import PrayerIcon from './PrayerIcon';
 
 const OBLIGATORY = PRAYERS.filter(p => p.obligatory);
 
-export default function WeeklyView({ weeklyData, loading, use24h, t }) {
+export default function WeeklyView({ weeklyData, loading, use24h, t, lang }) {
   const [selectedDay, setSelectedDay] = useState(null);
 
   if (loading) {
@@ -52,7 +53,7 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
               onClick={() => setSelectedDay(selectedDay === i ? null : i)}
             >
               <span className="day-label">{isToday ? t('label.today') : dayLabel}</span>
-              <span className="day-num">{dayNum}</span>
+              <span className="day-num">{localizeDigits(dayNum, lang)}</span>
             </button>
           );
         })}
@@ -64,7 +65,7 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
           <div className="day-detail-header">
             <span>{focusDay.date.readable}</span>
             <span className="day-detail-hijri">
-              {focusDay.date.hijri.day} {focusDay.date.hijri.month.en} {focusDay.date.hijri.year}
+              {localizeDigits(focusDay.date.hijri.day, lang)} {focusDay.date.hijri.month.en} {localizeDigits(focusDay.date.hijri.year, lang)}
             </span>
           </div>
           <div className="day-detail-prayers">
@@ -73,7 +74,7 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
                 <span className="day-detail-icon"><PrayerIcon name={p.key} size={18} /></span>
                 <span className="day-detail-name">{t(`prayer.${p.key}`)}</span>
                 <span className="day-detail-time">
-                  {formatTime(focusDay.timings[p.key], use24h)}
+                  {formatTime(focusDay.timings[p.key], use24h, lang)}
                 </span>
               </div>
             ))}
@@ -109,11 +110,11 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
                 >
                   <td className="week-day-cell">
                     <span className="week-day-name">{isToday ? t('label.today') : dayLabel}</span>
-                    <span className="week-day-date">{day.date.gregorian.day}</span>
+                    <span className="week-day-date">{localizeDigits(day.date.gregorian.day, lang)}</span>
                   </td>
                   {OBLIGATORY.map(p => (
                     <td key={p.key} className="week-time-cell">
-                      {formatTime(day.timings[p.key], use24h)}
+                      {formatTime(day.timings[p.key], use24h, lang)}
                     </td>
                   ))}
                 </tr>

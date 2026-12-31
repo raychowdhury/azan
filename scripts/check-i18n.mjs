@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const srcDir = join(root, 'src');
-const catalogs = ['en', 'ar'].map(locale => ({
+const catalogs = ['en', 'ar', 'bn'].map(locale => ({
   locale,
   path: join(srcDir, 'i18n', `${locale}.json`),
   data: JSON.parse(readFileSync(join(srcDir, 'i18n', `${locale}.json`), 'utf8')),

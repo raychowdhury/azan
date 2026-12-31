@@ -97,6 +97,7 @@
   "error.geolocationUnsupported": "Geolocation not supported.",
   "error.locationDenied": "Location access denied. Search for a city instead.",
   "countdown.timeRemaining": "Time Remaining",
+  "countdown.untilSunrise": "Until sunrise",
   "countdown.beginsAt": "Begins at",
   "countdown.hours": "HRS",
   "countdown.minutes": "MIN",

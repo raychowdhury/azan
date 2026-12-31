@@ -97,6 +97,7 @@
   "error.geolocationUnsupported": "الموقع الجغرافي غير مدعوم.",
   "error.locationDenied": "تم رفض الوصول للموقع. ابحث عن مدينة بدلاً من ذلك.",
   "countdown.timeRemaining": "الوقت المتبقي",
+  "countdown.untilSunrise": "حتى الشروق",
   "countdown.beginsAt": "يبدأ في",
   "countdown.hours": "ساعة",
   "countdown.minutes": "دقيقة",

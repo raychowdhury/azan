@@ -42,6 +42,8 @@ import { useT } from './i18n';
 import { reportError, reportEvent } from './utils/monitoring';
 import PrayerIcon, { IconSunrise, IconMaghrib } from './components/PrayerIcon';
 import { getSolarVisual } from './utils/solar';
+import { localizeDigits } from './utils/digits';
+import { observeFoldLayout } from './utils/foldLayout';
 
 // City-local "now": a Date whose device-local fields equal the selected city's
 // wall-clock time, so prayer comparisons stay correct when the device sits in a
@@ -146,11 +148,15 @@ function extractCoords(result, fallback) {
   return { lat, lng };
 }
 
+const VALID_THEMES = ['light', 'dark', 'system'];
+
 function mergeSettings(raw) {
   const legacyMinutes = raw?.notifMinutes ?? defaultSettings.notifMinutes;
   return {
     ...defaultSettings,
     ...raw,
+    // Unknown/legacy theme values fall back to the Dawn default (light).
+    theme: VALID_THEMES.includes(raw?.theme) ? raw.theme : defaultSettings.theme,
     azanSource: normalizeAdhanSourceId(raw?.azanSource),
     prayer: normalizePrayerSettings(raw?.prayer),
     notifications: normalizeNotificationSettings(raw?.notifications, legacyMinutes),
@@ -173,6 +179,19 @@ function dateFromApiGregorian(apiDate) {
 }
 
 function formatGregorianDate(apiDate, lang) {
+  // Bangla: render the whole date via Intl so weekday, month and digits are all
+  // in bn-BD form (the API only supplies English/Arabic weekday + readable).
+  if (lang === 'bn') {
+    try {
+      // Wrap in localizeDigits: some engines (notably iOS WebKit) format bn-BD
+      // numbers with Latin digits, so force Bangla digits for consistency.
+      return localizeDigits(new Intl.DateTimeFormat('bn-BD', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      }).format(dateFromApiGregorian(apiDate)), 'bn');
+    } catch {
+      return localizeDigits([apiDate?.gregorian?.weekday?.en, apiDate?.readable].filter(Boolean).join(' · '), 'bn');
+    }
+  }
   const apiWeekday = lang === 'ar'
     ? apiDate?.gregorian?.weekday?.ar
     : apiDate?.gregorian?.weekday?.en;
@@ -195,9 +214,53 @@ function hijriDateForDisplay(apiDate, timings, offsetDays, now) {
 }
 
 function formatHijriDate(hijri, lang) {
-  return lang === 'ar'
-    ? `${hijri.day} ${hijri.monthNameAr} ${hijri.year}`
-    : `${hijri.day} ${hijri.monthNameEn} ${hijri.year} AH`;
+  if (lang === 'ar') return `${hijri.day} ${hijri.monthNameAr} ${hijri.year}`;
+  if (lang === 'bn') {
+    return `${localizeDigits(hijri.day, 'bn')} ${hijri.monthNameBn} ${localizeDigits(hijri.year, 'bn')} হিজরি`;
+  }
+  return `${hijri.day} ${hijri.monthNameEn} ${hijri.year} AH`;
+}
+
+// Schematic solar arc for the countdown card: a horizon line, the sun's daily
+// path, and a marker whose x = chronological progress and y = elevation
+// (both 0..1 from getSolarVisual). Sun above horizon → filled accent dot;
+// below → an outlined moon. Purely decorative, hidden from assistive tech.
+function SolarArc({ visual }) {
+  if (!visual) return null;
+  const W = 100, H = 44, pad = 7, horizon = 34, peak = 7;
+  const x = pad + Math.max(0, Math.min(1, visual.markerX)) * (W - 2 * pad);
+  const y = horizon - Math.max(0, Math.min(1, visual.markerY)) * (horizon - peak);
+  const isMoon = visual.markerKind === 'moon';
+  return (
+    <svg
+      className="solar-arc"
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d={`M ${pad} ${horizon} Q ${W / 2} ${peak - 7} ${W - pad} ${horizon}`}
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity="0.32"
+        strokeWidth="1.25"
+        strokeDasharray="2 3"
+      />
+      <line
+        x1={pad} y1={horizon} x2={W - pad} y2={horizon}
+        stroke="currentColor" strokeOpacity="0.28" strokeWidth="1"
+      />
+      {isMoon ? (
+        <circle cx={x} cy={y} r="3.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.92" />
+      ) : (
+        <g>
+          <circle cx={x} cy={y} r="6" fill="var(--card-accent)" fillOpacity="0.22" />
+          <circle cx={x} cy={y} r="3.3" fill="var(--card-accent)" />
+        </g>
+      )}
+    </svg>
+  );
 }
 
 function isScheduledPrayerNotification(notification) {
@@ -299,7 +362,7 @@ function TabIcon({ name }) {
 }
 
 export default function App() {
-  const { t, lang, setLang, languages } = useT();
+  const { t, n, lang, setLang, languages } = useT();
   const [data, setData]               = useState(null);
   const [weeklyData, setWeeklyData]   = useState(null);
   const [weeklyLoading, setWL]        = useState(false);
@@ -339,6 +402,18 @@ export default function App() {
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
   }, [settings.theme]);
+
+  // ── Fold / reserved-region awareness (iPhone Duo, split-screen, resize) ──────────
+  // Reflects real layout metrics onto <html> data attributes so CSS can reserve a
+  // crease gap and place navigation. Independent of timers/fetch → folding, resizing
+  // and rotating never reset app state.
+  useEffect(() => {
+    return observeFoldLayout(({ fold, navPlacement }) => {
+      const el = document.documentElement;
+      el.setAttribute('data-fold', fold);
+      el.setAttribute('data-nav-placement', navPlacement);
+    });
+  }, []);
 
   // ── Adaptive sky visual for the countdown card (recomputed each minute via `now`) ──
   // Sky uses the true absolute instant + coords (astronomically correct everywhere).
@@ -1401,14 +1476,14 @@ export default function App() {
                 <div className="sun-icon"><IconSunrise size={18} /></div>
                 <div className="sun-detail">
                   <div className="sun-label">{t('sun.sunrise')}</div>
-                  <div className="sun-time">{formatTime(data.timings.Sunrise, settings.use24h)}</div>
+                  <div className="sun-time">{formatTime(data.timings.Sunrise, settings.use24h, lang)}</div>
                 </div>
               </div>
               <div className="sun-item set">
                 <div className="sun-icon"><IconMaghrib size={18} /></div>
                 <div className="sun-detail">
                   <div className="sun-label">{t('sun.sunset')}</div>
-                  <div className="sun-time">{formatTime(data.timings.Sunset, settings.use24h)}</div>
+                  <div className="sun-time">{formatTime(data.timings.Sunset, settings.use24h, lang)}</div>
                 </div>
               </div>
             </div>
@@ -1445,36 +1520,33 @@ export default function App() {
                   >
                     <div className="countdown-hero-top-bar" />
 
-                    {/* Large glowing prayer icon */}
-                    <div className="hero-icon-wrap">
-                      <div className="hero-icon-ring" />
-                      <div className="hero-icon"><PrayerIcon name={nextPrayerData.key} size={44} /></div>
-                    </div>
+                    {/* Solar arc: sun/moon position along its daily path */}
+                    <SolarArc visual={solarVisual} />
 
                     <div className="countdown-hero-names">
                       <span className="countdown-name-ar">{nextPrayerData.arabic}</span>
                       <span className="countdown-name-en">{prayerLabel(t, nextPrayerData.key)}</span>
                     </div>
-                    <div className="countdown-hero-label">{t('countdown.timeRemaining')}</div>
+                    <div className="countdown-hero-label">{nextPrayerData.key === 'Sunrise' ? t('countdown.untilSunrise') : t('countdown.timeRemaining')}</div>
                     <div className="countdown-digits">
                       <div className="digit-block">
-                        <span className="digit-num">{pad(countdown.h)}</span>
+                        <span className="digit-num">{n(pad(countdown.h))}</span>
                         <span className="digit-label">{t('countdown.hours')}</span>
                       </div>
                       <span className="digit-sep">:</span>
                       <div className="digit-block">
-                        <span className="digit-num">{pad(countdown.m)}</span>
+                        <span className="digit-num">{n(pad(countdown.m))}</span>
                         <span className="digit-label">{t('countdown.minutes')}</span>
                       </div>
                       <span className="digit-sep">:</span>
                       <div className="digit-block">
-                        <span className="digit-num">{pad(countdown.s)}</span>
+                        <span className="digit-num">{n(pad(countdown.s))}</span>
                         <span className="digit-label">{t('countdown.seconds')}</span>
                       </div>
                     </div>
                     {/* Prayer time */}
                     <div className="countdown-prayer-time">
-                      ◈ {t('countdown.beginsAt')} {formatTime(data.timings[nextPrayerData.key], settings.use24h)}
+                      ◈ {t('countdown.beginsAt')} {formatTime(data.timings[nextPrayerData.key], settings.use24h, lang)}
                     </div>
                     {/* Progress inside hero */}
                     {progress && (
@@ -1484,9 +1556,9 @@ export default function App() {
                     )}
                     {progress && (
                       <div className="countdown-progress-labels">
-                        <span>{progress.prevKey}</span>
-                        <span>{Math.round(progress.progress)}%</span>
-                        <span>{progress.nextKey}</span>
+                        <span>{prayerLabel(t, progress.prevKey)}</span>
+                        <span>{n(Math.round(progress.progress))}%</span>
+                        <span>{prayerLabel(t, progress.nextKey)}</span>
                       </div>
                     )}
                   </div>
@@ -1516,14 +1588,14 @@ export default function App() {
                           <div>
                             <div className="prayer-name">
                               {prayerLabel(t, p.key)}
-                              {isNext && <span className="next-badge">{t('label.next')}</span>}
-                              {isActive && !isNext && <span className="active-badge">{t('label.current')}</span>}
+                              {isNext && p.obligatory && <span className="next-badge">{t('label.next')}</span>}
+                              {isActive && !isNext && p.obligatory && <span className="active-badge">{t('label.current')}</span>}
                             </div>
                             <div className="prayer-arabic">{p.arabic}</div>
                           </div>
                         </div>
                         <div className="prayer-time">
-                          {formatTime(data.timings[p.key], settings.use24h)}
+                          {formatTime(data.timings[p.key], settings.use24h, lang)}
                         </div>
                       </div>
                     );
@@ -1553,6 +1625,7 @@ export default function App() {
                 loading={weeklyLoading}
                 use24h={settings.use24h}
                 t={t}
+                lang={lang}
               />
             )}
 
