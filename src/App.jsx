@@ -31,10 +31,13 @@ import {
 import HijriCalendar from './components/HijriCalendar';
 import QiblaCompass from './components/QiblaCompass';
 import Tasbih from './components/Tasbih';
+import RamadanScreen from './components/RamadanScreen';
 import WeeklyView from './components/WeeklyView';
 import NearbyMosques from './components/NearbyMosques';
 import CitySearchInput from './components/CitySearchInput';
 import { toHijri } from './features/hijri/converter';
+import { getRamadanState } from './features/ramadan/dateEngine';
+import { ramadanNotificationsForDay, DEFAULT_IMSAK_MINUTES } from './features/ramadan/notifications';
 import { useT } from './i18n';
 import { reportError, reportEvent } from './utils/monitoring';
 import { getActiveSky } from './utils/sky';
@@ -54,6 +57,8 @@ const defaultSettings = {
   prayer: DEFAULT_PRAYER_SETTINGS,
   hijriOffset: 0,
   tasbihTarget: 33,
+  ramadanNotifEnabled: true,
+  imsakMinutes: DEFAULT_IMSAK_MINUTES,
 };
 
 function loadStorage(key, fallback) {
@@ -254,6 +259,13 @@ function TabIcon({ name }) {
           <circle cx="9" cy="14" r="0.8" fill="currentColor" />
           <circle cx="15" cy="14" r="0.8" fill="currentColor" />
           <circle cx="12" cy="17" r="0.8" fill="currentColor" />
+        </svg>
+      );
+    case 'ramadan':
+      return (
+        <svg {...props}>
+          <path d="M16 3a7 7 0 1 0 5 11.8A6 6 0 0 1 16 3Z" />
+          <path d="m6 5 .8 1.6L8.5 7l-1.5.9L6 9.6 5.3 7.9 3.8 7l1.7-.4Z" fill="currentColor" stroke="none" />
         </svg>
       );
     default:
@@ -698,6 +710,30 @@ export default function App() {
           });
         }
       });
+
+      if (settings.ramadanNotifEnabled) {
+        const ramadanState = getRamadanState(baseDate, settings.hijriOffset);
+        const ramadanNotifs = ramadanNotificationsForDay({
+          fajr: dayTimes.Fajr,
+          maghrib: dayTimes.Maghrib,
+          isha: dayTimes.Isha,
+          ramadanState,
+          imsakMinutes: Number(settings.imsakMinutes),
+          now,
+        });
+        ramadanNotifs.forEach((n) => {
+          notifications.push({
+            id: NOTIFICATION_ID_BASE + dayOffset * 100 + n.idOffset,
+            title: t(`notification.ramadan.${n.kind}.title`),
+            body: t(`notification.ramadan.${n.kind}.body`, {
+              minutes: n.minutes ?? '',
+              night: n.night ?? '',
+            }),
+            schedule: { at: n.at },
+            sound: 'beep.wav',
+          });
+        });
+      }
     }
 
     if (notifications.length) {
@@ -776,6 +812,17 @@ export default function App() {
   const displayHijri = data
     ? hijriDateForDisplay(data.date, data.timings, settings.hijriOffset, now)
     : null;
+
+  // Ramadan is a seasonal tab: show it during Ramadan (month 9) and Shawwal
+  // (month 10, so make-up fasts / qada stay reachable), hidden the rest of the
+  // year to keep the bottom nav uncrowded.
+  const hijriMonthNow = toHijri(now, settings.hijriOffset).month;
+  const showRamadanTab = hijriMonthNow === 9 || hijriMonthNow === 10;
+  const tabList = ['today', 'weekly', ...(showRamadanTab ? ['ramadan'] : []), 'qibla', 'mosques', 'tasbih'];
+
+  useEffect(() => {
+    if (!showRamadanTab && activeTab === 'ramadan') setActiveTab('today');
+  }, [showRamadanTab, activeTab]);
 
   useEffect(() => {
     if (lastSearch) performSearch(lastSearch, false);
@@ -1320,7 +1367,7 @@ export default function App() {
 
             {/* Tabs */}
             <div className="tabs">
-              {['today', 'weekly', 'qibla', 'mosques', 'tasbih'].map(tab => (
+              {tabList.map(tab => (
                 <button
                   key={tab}
                   className={`tab-btn ${activeTab === tab ? 'active' : ''}`}
@@ -1444,6 +1491,17 @@ export default function App() {
                 loading={weeklyLoading}
                 use24h={settings.use24h}
                 t={t}
+              />
+            )}
+
+            {/* Ramadan tab */}
+            {activeTab === 'ramadan' && (
+              <RamadanScreen
+                timings={data?.timings}
+                use24h={settings.use24h}
+                hijriOffset={settings.hijriOffset}
+                t={t}
+                lang={lang}
               />
             )}
 
