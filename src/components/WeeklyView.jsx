@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { formatTime, PRAYERS } from '../utils/prayers';
+import PrayerIcon from './PrayerIcon';
 
 const OBLIGATORY = PRAYERS.filter(p => p.obligatory);
 
@@ -67,7 +68,7 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
           <div className="day-detail-prayers">
             {OBLIGATORY.map(p => (
               <div key={p.key} className="day-detail-row">
-                <span className="day-detail-icon">{p.icon}</span>
+                <span className="day-detail-icon"><PrayerIcon name={p.key} size={18} /></span>
                 <span className="day-detail-name">{t(`prayer.${p.key}`)}</span>
                 <span className="day-detail-time">
                   {formatTime(focusDay.timings[p.key], use24h)}
@@ -85,7 +86,10 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
             <tr>
               <th>{t('weekly.day')}</th>
               {OBLIGATORY.map(p => (
-                <th key={p.key}>{p.icon} {t(`prayer.${p.key}`)}</th>
+                <th key={p.key}>
+                  <span className="week-th-icon"><PrayerIcon name={p.key} size={15} /></span>
+                  <span className="week-th-label">{t(`prayer.${p.key}`)}</span>
+                </th>
               ))}
             </tr>
           </thead>

@@ -40,7 +40,8 @@ import { getRamadanState } from './features/ramadan/dateEngine';
 import { ramadanNotificationsForDay, DEFAULT_IMSAK_MINUTES } from './features/ramadan/notifications';
 import { useT } from './i18n';
 import { reportError, reportEvent } from './utils/monitoring';
-import { getActiveSky } from './utils/sky';
+import PrayerIcon, { IconSunrise, IconMaghrib } from './components/PrayerIcon';
+import { getSolarVisual } from './utils/solar';
 const isNative = Capacitor.isNativePlatform();
 const ReverseGeocoder = registerPlugin('ReverseGeocoder');
 const NOTIFICATION_ID_BASE = 4200;
@@ -48,7 +49,8 @@ const NOTIFICATION_ID_SPAN = 300;
 
 const defaultSettings = {
   use24h: false,
-  theme: 'dark',
+  theme: 'light',
+  adaptiveSky: true,
   azanEnabled: false,
   azanSource: DEFAULT_ADHAN_SOURCE,
   notifEnabled: false,
@@ -298,17 +300,34 @@ export default function App() {
   const searchInputRef = useRef(null);
   const notifSyncRef   = useRef({ key: null, ts: 0, inflight: false });
 
-  // ── Apply theme ──────────────────────────────────────────────────────────────
+  // ── Apply theme (supports 'system') ────────────────────────────────────────────
+  const [resolvedTheme, setResolvedTheme] = useState('light');
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', settings.theme);
+    const apply = () => {
+      const resolved = settings.theme === 'system'
+        ? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : settings.theme;
+      document.documentElement.setAttribute('data-theme', resolved);
+      setResolvedTheme(resolved === 'dark' ? 'dark' : 'light');
+    };
+    apply();
+    if (settings.theme !== 'system' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
   }, [settings.theme]);
 
-  // ── Apply sky (drives background gradient/orb from location's prayer times + now) ──
-  const activeSky = data ? getActiveSky(data.timings, now) : 'dhuhr';
-  useEffect(() => {
-    document.documentElement.setAttribute('data-sky', activeSky);
-    document.body.setAttribute('data-sky', activeSky);
-  }, [activeSky]);
+  // ── Adaptive sky visual for the countdown card (recomputed each minute via `now`) ──
+  // Sky uses the true absolute instant + coords (astronomically correct everywhere).
+  const solarVisual = React.useMemo(
+    () => getSolarVisual({
+      now,
+      coords: userCoords,
+      appearance: resolvedTheme,
+      adaptiveSky: settings.adaptiveSky !== false,
+    }),
+    [now, userCoords, resolvedTheme, settings.adaptiveSky],
+  );
 
   // ── Persist settings / method ────────────────────────────────────────────────
   useEffect(() => { localStorage.setItem('settings', JSON.stringify(settings)); }, [settings]);
@@ -843,28 +862,8 @@ export default function App() {
   ]);
 
   // ── Render ───────────────────────────────────────────────────────────────────
-  const isNightSky = activeSky === 'fajr' || activeSky === 'isha';
   return (
     <div className="app">
-      {/* ── Sky background (location + time driven) ── */}
-      <div className="sky-layer" aria-hidden="true" />
-      <div className="sky-orb" aria-hidden="true" />
-      {isNightSky && Array.from({ length: 18 }).map((_, i) => (
-        <div
-          key={i}
-          className="sky-star"
-          aria-hidden="true"
-          style={{
-            top: `${4 + ((i * 37) % 60)}%`,
-            left: `${4 + ((i * 71) % 92)}%`,
-            width: i % 4 === 0 ? 3 : 2,
-            height: i % 4 === 0 ? 3 : 2,
-            opacity: 0.3 + ((i * 53) % 50) / 100,
-          }}
-        />
-      ))}
-      <div className="sky-veil" aria-hidden="true" />
-
       {/* ── Settings Panel ── */}
       {showHijri && (
         <div className="settings-overlay" onClick={() => setShowHijri(false)}>
@@ -907,14 +906,33 @@ export default function App() {
               <label className="setting-label">{t('settings.theme')}</label>
               <div className="toggle-row">
                 <button
+                  className={`theme-btn ${settings.theme === 'light' ? 'active' : ''}`}
+                  onClick={() => updateSetting('theme', 'light')}
+                >{t('settings.theme.light')}</button>
+                <button
                   className={`theme-btn ${settings.theme === 'dark' ? 'active' : ''}`}
                   onClick={() => updateSetting('theme', 'dark')}
                 >{t('settings.theme.dark')}</button>
                 <button
-                  className={`theme-btn ${settings.theme === 'light' ? 'active' : ''}`}
-                  onClick={() => updateSetting('theme', 'light')}
-                >{t('settings.theme.light')}</button>
+                  className={`theme-btn ${settings.theme === 'system' ? 'active' : ''}`}
+                  onClick={() => updateSetting('theme', 'system')}
+                >{t('settings.theme.system')}</button>
               </div>
+            </div>
+
+            <div className="setting-group">
+              <label className="setting-label">{t('settings.adaptiveSky')}</label>
+              <div className="toggle-row">
+                <button
+                  className={`theme-btn ${settings.adaptiveSky ? 'active' : ''}`}
+                  onClick={() => updateSetting('adaptiveSky', true)}
+                >{t('settings.adaptiveSky.on')}</button>
+                <button
+                  className={`theme-btn ${!settings.adaptiveSky ? 'active' : ''}`}
+                  onClick={() => updateSetting('adaptiveSky', false)}
+                >{t('settings.adaptiveSky.off')}</button>
+              </div>
+              <p className="setting-hint">{t('settings.adaptiveSky.hint')}</p>
             </div>
 
             <div className="setting-group">
@@ -1350,14 +1368,14 @@ export default function App() {
             {/* Sun strip */}
             <div className="sun-strip">
               <div className="sun-item rise">
-                <div className="sun-icon">🌅</div>
+                <div className="sun-icon"><IconSunrise size={18} /></div>
                 <div className="sun-detail">
                   <div className="sun-label">{t('sun.sunrise')}</div>
                   <div className="sun-time">{formatTime(data.timings.Sunrise, settings.use24h)}</div>
                 </div>
               </div>
               <div className="sun-item set">
-                <div className="sun-icon">🌇</div>
+                <div className="sun-icon"><IconMaghrib size={18} /></div>
                 <div className="sun-detail">
                   <div className="sun-label">{t('sun.sunset')}</div>
                   <div className="sun-time">{formatTime(data.timings.Sunset, settings.use24h)}</div>
@@ -1384,13 +1402,21 @@ export default function App() {
               <>
                 {/* ── Countdown Hero (top) ── */}
                 {nextPrayerData && (
-                  <div className="countdown-hero">
+                  <div
+                    className="countdown-hero"
+                    style={{
+                      background: `linear-gradient(160deg, ${solarVisual.gradientStart} 0%, ${solarVisual.gradientEnd} 100%)`,
+                      color: solarVisual.textColor,
+                      '--card-accent': solarVisual.accentColor,
+                      '--card-track': solarVisual.trackColor,
+                    }}
+                  >
                     <div className="countdown-hero-top-bar" />
 
                     {/* Large glowing prayer icon */}
                     <div className="hero-icon-wrap">
                       <div className="hero-icon-ring" />
-                      <div className="hero-icon">{nextPrayerData.icon}</div>
+                      <div className="hero-icon"><PrayerIcon name={nextPrayerData.key} size={44} /></div>
                     </div>
 
                     <div className="countdown-hero-names">
@@ -1452,7 +1478,7 @@ export default function App() {
                         className={`prayer-card ${isNext ? 'next' : ''} ${isActive ? 'active' : ''}`}
                       >
                         <div className="prayer-left">
-                          <div className="prayer-icon">{p.icon}</div>
+                          <div className="prayer-icon"><PrayerIcon name={p.key} size={22} /></div>
                           <div>
                             <div className="prayer-name">
                               {prayerLabel(t, p.key)}
