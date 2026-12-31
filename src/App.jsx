@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { PRAYERS, pad, parseTime, formatTime, getNextPrayer, getNextPrayerDate, getActivePrayer, getPrayerProgress } from './utils/prayers';
-import { fetchByCity, fetchByCoords, fetchWeeklyByCity, fetchWeeklyByCoords } from './utils/api';
+import { fetchByCity, fetchByCoords, fetchWeeklyByCity, fetchWeeklyByCoords, searchCities } from './utils/api';
 import {
   DEFAULT_PRAYER_SETTINGS,
   METHOD_OPTIONS,
@@ -97,12 +97,23 @@ function calculationMethodSummary(t, details) {
   });
 }
 
+// Aladhan's timingsByCity response carries a fixed placeholder for coordinates
+// it can't resolve. Treat it as "no coordinates" so callers fall back instead
+// of pointing the mosque search / qibla at the middle of the ocean.
+const ALADHAN_PLACEHOLDER = { lat: 8.8888888, lng: 7.7777777 };
+function isPlaceholderCoords(lat, lng) {
+  return Math.abs(lat - ALADHAN_PLACEHOLDER.lat) < 1e-4
+    && Math.abs(lng - ALADHAN_PLACEHOLDER.lng) < 1e-4;
+}
+
 function extractCoords(result, fallback) {
   const latitude = result?.meta?.latitude;
   const longitude = result?.meta?.longitude;
   const lat = Number(latitude ?? fallback?.lat);
   const lng = Number(longitude ?? fallback?.lng);
-  return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (isPlaceholderCoords(lat, lng)) return fallback ?? null;
+  return { lat, lng };
 }
 
 function mergeSettings(raw) {
@@ -566,7 +577,17 @@ export default function App() {
       const school = madhabToApiSchool(settings.prayer.madhab);
       if (params.type === 'city') {
         result = await fetchByCity(params.city, params.country, method, school);
-        const coords = extractCoords(result, null);
+        // Aladhan's timingsByCity returns placeholder meta coords (8.88, 7.77),
+        // so geocode the city separately for real coordinates (used by the
+        // mosque search, qibla, and the high-latitude warning — never by the
+        // prayer timings, which come from the API response above).
+        const query = params.country ? `${params.city}, ${params.country}` : params.city;
+        let coords = null;
+        try {
+          const hits = await searchCities(query);
+          if (hits.length) coords = { lat: hits[0].lat, lng: hits[0].lng };
+        } catch {}
+        if (!coords) coords = extractCoords(result, null);
         result = buildComputedDay(result, coords, settings.prayer);
         if (coords) setUserCoords(coords);
         resolvedParams = { ...params, label: searchLabel(params) };
