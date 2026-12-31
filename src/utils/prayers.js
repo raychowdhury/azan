@@ -28,10 +28,13 @@ export function pad(n) {
   return String(n).padStart(2, '0');
 }
 
-export function parseTime(timeStr) {
+// Parse an "HH:MM" timing onto a base day. `base` lets callers anchor the time
+// to a specific local day/frame (e.g. a city-local "now") so comparisons stay
+// consistent for cities in another timezone; defaults to the device's today.
+export function parseTime(timeStr, base = new Date()) {
   const clean = timeStr.replace(/\s*\(.*\)/, '');
   const [h, m] = clean.split(':').map(Number);
-  const d = new Date();
+  const d = new Date(base);
   d.setHours(h, m, 0, 0);
   return d;
 }
@@ -45,11 +48,10 @@ export function formatTime(timeStr, use24h = false) {
   return `${h12}:${pad(m)} ${ampm}`;
 }
 
-export function getNextPrayer(timings) {
-  const now = new Date();
+export function getNextPrayer(timings, now = new Date()) {
   for (const p of PRAYERS) {
     if (!timings[p.key]) continue;
-    const pTime = parseTime(timings[p.key]);
+    const pTime = parseTime(timings[p.key], now);
     if (pTime > now) return p.key;
   }
   // After Isha — roll over to tomorrow's Fajr
@@ -57,19 +59,19 @@ export function getNextPrayer(timings) {
 }
 
 // Returns a JS Date for the next prayer, accounting for after-Isha rollover.
-export function getNextPrayerDate(timings, key = getNextPrayer(timings)) {
+// `now` is anchored in the same frame as the returned Date.
+export function getNextPrayerDate(timings, key = getNextPrayer(timings), now = new Date()) {
   if (!key || !timings[key]) return null;
-  const target = parseTime(timings[key]);
-  if (target <= new Date()) target.setDate(target.getDate() + 1);
+  const target = parseTime(timings[key], now);
+  if (target <= now) target.setDate(target.getDate() + 1);
   return target;
 }
 
-export function getActivePrayer(timings) {
-  const now = new Date();
+export function getActivePrayer(timings, now = new Date()) {
   let active = null;
   for (const p of PRAYERS) {
     if (!timings[p.key]) continue;
-    const pTime = parseTime(timings[p.key]);
+    const pTime = parseTime(timings[p.key], now);
     if (pTime <= now) active = p.key;
     else break;
   }
@@ -92,11 +94,10 @@ export function calculateQibla(lat, lon) {
 }
 
 // Returns progress % and prev/next prayer keys
-export function getPrayerProgress(timings) {
-  const now = new Date();
+export function getPrayerProgress(timings, now = new Date()) {
   const times = PRAYERS.filter(p => timings[p.key]).map(p => ({
     key: p.key,
-    time: parseTime(timings[p.key]),
+    time: parseTime(timings[p.key], now),
   }));
 
   for (let i = 1; i < times.length; i++) {

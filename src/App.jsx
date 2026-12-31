@@ -42,6 +42,29 @@ import { useT } from './i18n';
 import { reportError, reportEvent } from './utils/monitoring';
 import PrayerIcon, { IconSunrise, IconMaghrib } from './components/PrayerIcon';
 import { getSolarVisual } from './utils/solar';
+
+// City-local "now": a Date whose device-local fields equal the selected city's
+// wall-clock time, so prayer comparisons stay correct when the device sits in a
+// different timezone than the viewed city. Display-only — never touches the
+// notification scheduler. Falls back to `base` when no timezone is known.
+function cityLocalNow(base, timeZone) {
+  if (!timeZone) return base;
+  try {
+    const dtf = new Intl.DateTimeFormat('en-US', {
+      timeZone, hour12: false,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    const p = {};
+    for (const part of dtf.formatToParts(base)) p[part.type] = part.value;
+    const d = new Date(base);
+    d.setFullYear(Number(p.year), Number(p.month) - 1, Number(p.day));
+    d.setHours(Number(p.hour) % 24, Number(p.minute), Number(p.second), 0);
+    return d;
+  } catch {
+    return base;
+  }
+}
 const isNative = Capacitor.isNativePlatform();
 const ReverseGeocoder = registerPlugin('ReverseGeocoder');
 const NOTIFICATION_ID_BASE = 4200;
@@ -329,6 +352,10 @@ export default function App() {
     [now, userCoords, resolvedTheme, settings.adaptiveSky],
   );
 
+  // ── City-local now (TIME-02): prayer comparisons use the viewed city's clock ──
+  const cityTimeZone = data?.meta?.timezone || null;
+  const cityNow = React.useMemo(() => cityLocalNow(now, cityTimeZone), [now, cityTimeZone]);
+
   // ── Persist settings / method ────────────────────────────────────────────────
   useEffect(() => { localStorage.setItem('settings', JSON.stringify(settings)); }, [settings]);
 
@@ -353,19 +380,22 @@ export default function App() {
     if (countdownRef.current) clearInterval(countdownRef.current);
     if (!data) return;
 
-    const np = getNextPrayer(data.timings);
+    const tz = data.meta?.timezone || null;
+    const np = getNextPrayer(data.timings, cityLocalNow(new Date(), tz));
     setNextPrayer(np);
 
     if (!np) return;
 
     // Hoist the target so we don't recompute it every tick. getNextPrayerDate
     // rolls Fajr to +1 day when the user opens the app after Isha, which keeps
-    // diff positive and prevents a refetch loop overnight.
-    const target = getNextPrayerDate(data.timings, np);
+    // diff positive and prevents a refetch loop overnight. Both target and the
+    // tick's "now" live in the city's clock (TIME-02), so the remaining time is
+    // correct even when the device is in another timezone.
+    const target = getNextPrayerDate(data.timings, np, cityLocalNow(new Date(), tz));
     let refetchScheduled = false;
     const tick = () => {
       if (!target) return;
-      const diff = Math.floor((target - new Date()) / 1000);
+      const diff = Math.floor((target - cityLocalNow(new Date(), tz)) / 1000);
       if (diff <= 0) {
         if (refetchScheduled) return;
         refetchScheduled = true;
@@ -819,8 +849,8 @@ export default function App() {
   }
 
   // ── Derived values ───────────────────────────────────────────────────────────
-  const activePrayer   = data ? getActivePrayer(data.timings) : null;
-  const progress       = data ? getPrayerProgress(data.timings) : null;
+  const activePrayer   = data ? getActivePrayer(data.timings, cityNow) : null;
+  const progress       = data ? getPrayerProgress(data.timings, cityNow) : null;
   const nextPrayerData = nextPrayer ? PRAYERS.find(p => p.key === nextPrayer) : null;
   const cityName       = data && lastSearch
     ? searchLabel(lastSearch)
