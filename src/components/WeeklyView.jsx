@@ -36,6 +36,7 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
     <div className="weekly-wrap">
       <h2 className="weekly-title">{t('weekly.title')}</h2>
 
+      <div className="weekly-grid">
       {/* Day selector strip */}
       <div className="day-strip">
         {week.map((day, i) => {
@@ -120,6 +121,7 @@ export default function WeeklyView({ weeklyData, loading, use24h, t }) {
             })}
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   );

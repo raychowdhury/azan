@@ -2817,3 +2817,155 @@ input:checked + .slider::before { transform: translateX(20px); background: #fff;
 @media (prefers-reduced-motion: reduce) {
   .countdown-hero, .countdown-hero * { transition: none !important; animation: none !important; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   iPhone Duo / resizable window — adaptive layout (Dawn system preserved)
+   Container-fit rules, not device detection. Compact (default) = the existing
+   single column + bottom tab bar. Wide = a left navigation rail with reserved
+   gutter space (never an overlay), leaving the content area to reflow.
+   Older WebViews without these features simply keep the compact layout.
+   ───────────────────────────────────────────────────────────────────────── */
+
+/* M1 — Adaptive navigation: bottom bar (compact) → left rail (wide).
+   The threshold is a nav-placement proxy; the two-pane content decision uses a
+   container query (added with the Today two-pane). If a layout can't fit, it
+   stays compact. */
+@media (min-width: 768px) {
+  /* Reserve an inline-start gutter for the rail so content never sits under it.
+     Logical property → gutter moves to the right under dir="rtl". */
+  .app { padding-inline-start: 100px; }
+
+  /* No bottom bar in wide mode, so drop the large bottom padding reserved for it. */
+  .container {
+    padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Bottom bar → vertical rail. Reset every physical inset first, then place it
+     with logical insets so it lands on the inline-start edge in both LTR & RTL. */
+  .tabs {
+    left: auto;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    inset-block: calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-bottom, 0px));
+    inset-inline-start: 14px;
+    width: 72px;
+    height: auto;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-radius: 24px;
+  }
+
+  .tab-btn {
+    flex: 0 0 auto;
+    min-height: 56px;          /* comfortable 44px+ touch target in the rail */
+    padding: 12px 4px;
+    font-size: 0.72rem;
+  }
+
+  /* Let the dashboard use the space the single-pane cap withheld (spec: the
+     Today max width constrains a single pane, not the combined wide layout). */
+  .container { max-width: 1120px; }
+}
+
+/* M2 — Today two-pane. The container context wraps ONLY Today content, so its
+   implicit `contain: layout` never reparents the fixed navigation rail. The
+   two-pane decision is a true container-fit query (content inline-size), not a
+   viewport/device check — so it collapses to one column whenever it can't fit. */
+.today-pane { container: azan-today / inline-size; }
+.today-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.today-grid > .today-col { min-inline-size: 0; }
+
+@container azan-today (min-width: 640px) {
+  .today-grid {
+    grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.2fr);
+    align-items: start;
+    gap: 28px;
+  }
+  /* Columns already separate the content, so the decorative divider is redundant. */
+  .today-col-list .section-divider { display: none; }
+  .today-col-hero .countdown-hero { margin-bottom: 0; }
+}
+
+/* M3 — Other screens go two-pane on wide. Each *-wrap owns its own container
+   context (none contains the fixed rail, so the implicit contain:layout is safe).
+   Compact keeps the existing single-column source order. */
+
+/* Weekly: timetable | day selector + selected-day detail */
+.weekly-wrap { container: azan-weekly / inline-size; }
+.weekly-grid { display: grid; gap: 16px; }
+@container azan-weekly (min-width: 640px) {
+  .weekly-grid {
+    grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
+    grid-template-areas: "table strip" "table detail";
+    column-gap: 24px;
+    align-items: start;
+  }
+  .weekly-grid > .day-strip         { grid-area: strip; flex-wrap: wrap; overflow: visible; }
+  .weekly-grid > .day-detail-card   { grid-area: detail; }
+  .weekly-grid > .weekly-table-wrap { grid-area: table; }
+}
+
+/* Tasbih: large counter | dhikr controls + session history (count is in React
+   state, so it survives the reflow across a fold). */
+.tasbih-wrap { container: azan-tasbih / inline-size; }
+.tasbih-grid { display: grid; gap: 16px; }
+@container azan-tasbih (min-width: 640px) {
+  .tasbih-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 1fr);
+    grid-template-areas:
+      "counter controls"
+      "counter history"
+      "reset   history";
+    column-gap: 28px;
+    align-items: start;
+  }
+  .tasbih-grid > .dhikr-row     { grid-area: controls; }
+  .tasbih-grid > .tasbih-button { grid-area: counter; align-self: stretch; }
+  .tasbih-grid > .tasbih-reset  { grid-area: reset; }
+  .tasbih-grid > .sessions-card { grid-area: history; }
+}
+
+/* Qibla: compass | bearing, distance, permission, guidance. The needle uses
+   transform:rotate (absolute degrees), which direction:rtl does NOT mirror, so
+   the geographic direction stays correct in Arabic. */
+.qibla-wrap { container: azan-qibla / inline-size; }
+.qibla-grid { display: grid; gap: 14px; }
+@container azan-qibla (min-width: 640px) {
+  .qibla-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.85fr);
+    grid-template-areas:
+      "compass header"
+      "compass perm"
+      "compass angle"
+      "compass note";
+    column-gap: 28px;
+    align-items: center;
+  }
+  .qibla-grid > .qibla-header      { grid-area: header; align-self: end; }
+  .qibla-grid > .qibla-perm-btn    { grid-area: perm; }
+  .qibla-grid > .compass-container { grid-area: compass; justify-self: center; align-self: center; }
+  .qibla-grid > .qibla-angle       { grid-area: angle; }
+  .qibla-grid > .qibla-note        { grid-area: note; align-self: start; }
+}
+
+/* Mosques: there is no inline map provider and no in-app detail view, so the
+   honest wide layout is a multi-column results list — never fabricated map tiles
+   or pins (spec). Home + controls stay full width. Viewport media query (not a
+   container context) because the submit modal lives inside .mosques-wrap. */
+@media (min-width: 768px) {
+  .mosques-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+  .mosques-list > li { margin: 0; }
+}

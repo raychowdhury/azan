@@ -1429,7 +1429,9 @@ export default function App() {
 
             {/* Today tab */}
             {activeTab === 'today' && (
-              <>
+              <div className="today-pane">
+                <div className="today-grid">
+                  <div className="today-col today-col-hero">
                 {/* ── Countdown Hero (top) ── */}
                 {nextPrayerData && (
                   <div
@@ -1489,6 +1491,8 @@ export default function App() {
                     )}
                   </div>
                 )}
+                  </div>
+                  <div className="today-col today-col-list">
 
                 {/* Section divider */}
                 <div className="section-divider">
@@ -1537,7 +1541,9 @@ export default function App() {
                     {t('azan.configure')}
                   </button>
                 </div>
-              </>
+                  </div>
+                </div>
+              </div>
             )}
 
             {/* Weekly tab */}

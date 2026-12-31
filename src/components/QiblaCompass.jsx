@@ -134,6 +134,7 @@ export default function QiblaCompass({ userCoords, onLocate, t }) {
 
   return (
     <div className="qibla-wrap">
+      <div className="qibla-grid">
       <div className="qibla-header">
         <h2 className="qibla-title">{t('qibla.title')}</h2>
         {distance && (
@@ -197,6 +198,7 @@ export default function QiblaCompass({ userCoords, onLocate, t }) {
           {t('qibla.note')}
         </p>
       )}
+      </div>
     </div>
   );
 }

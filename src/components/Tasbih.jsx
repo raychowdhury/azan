@@ -106,6 +106,7 @@ export default function Tasbih({ target, onTargetChange }) {
         </div>
       </div>
 
+      <div className="tasbih-grid">
       <div className="dhikr-row">
         <label className="dhikr-select-label">
           <span>{t('tasbih.dhikr')}</span>
@@ -145,6 +146,7 @@ export default function Tasbih({ target, onTargetChange }) {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }
