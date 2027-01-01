@@ -103,12 +103,23 @@ export function calculateQibla(lat, lon) {
   return (bearing + 360) % 360;
 }
 
-// Returns progress % and prev/next prayer keys
+// Returns progress % and prev/next prayer keys. The window always ends at the
+// prayer getNextPrayer() reports; overnight it runs Isha → Fajr, using today's
+// times for the neighbouring day (they differ by a minute or two at most).
 export function getPrayerProgress(timings, now = new Date()) {
   const times = PRAYERS.filter(p => timings[p.key]).map(p => ({
     key: p.key,
     time: parseTime(timings[p.key], now),
   }));
+
+  if (times.length < 2) return null;
+  const shifted = (p, days) => {
+    const time = new Date(p.time);
+    time.setDate(time.getDate() + days);
+    return { ...p, time };
+  };
+  times.unshift(shifted(times[times.length - 1], -1));
+  times.push(shifted(times[1], 1));
 
   for (let i = 1; i < times.length; i++) {
     if (times[i].time > now) {

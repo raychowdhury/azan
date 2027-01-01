@@ -70,6 +70,28 @@ describe('prayers — injectable now (TIME-02 display correctness)', () => {
     expect(p.progress).toBeLessThanOrEqual(100);
   });
 
+  it('before Fajr the window runs from last night\'s Isha to Fajr', () => {
+    const p = getPrayerProgress(TIMINGS, at(5, 0));
+    expect(p.prevKey).toBe('Isha');
+    expect(p.nextKey).toBe('Fajr');
+    // 18:05 → 05:41 is 696 min; 655 min have elapsed at 05:00
+    expect(p.progress).toBeCloseTo((655 / 696) * 100, 1);
+  });
+
+  it('after Isha the window runs from Isha to tomorrow\'s Fajr', () => {
+    const p = getPrayerProgress(TIMINGS, at(22, 59));
+    expect(p.prevKey).toBe('Isha');
+    expect(p.nextKey).toBe('Fajr');
+    expect(p.progress).toBeCloseTo((294 / 696) * 100, 1);
+  });
+
+  it('the progress window always ends at the prayer being counted down to', () => {
+    for (let h = 0; h < 24; h += 1) {
+      const now = at(h, 30);
+      expect(getPrayerProgress(TIMINGS, now).nextKey).toBe(getNextPrayer(TIMINGS, now));
+    }
+  });
+
   it('TIME-02: same timings + different city clock → different next prayer', () => {
     // Device clock reads 14:59 but the viewed city is actually at 22:59.
     const deviceClock = getNextPrayer(TIMINGS, at(14, 59)); // Maghrib (wrong for the city)
