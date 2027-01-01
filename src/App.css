@@ -1,112 +1,131 @@
-/* ─── Dawn Edition · Light (default) — white canvas, lavender→blush, jade ─── */
-/* Legacy token names are remapped to Dawn values so existing components reskin
-   without renames. New semantic aliases (--canvas, --surface, --ink, --accent,
-   --dawn-start/-end, --lavender, --mint, --divider) are added for new work. */
+/* ─── Glass Sage · Light (default) — sage mist canvas, frosted glass, jade ─── */
+/* Legacy token names are remapped to the redesign palette so existing
+   components reskin without renames. The mockup (artifact ec47bb45) is a
+   sage-green glassmorphism system; most of the reskin is these values. */
 :root,
 [data-theme="light"] {
   /* new semantic aliases */
-  --canvas:         #FFFFFF;
+  --canvas:         #EAF2EF;
   --surface:        #FFFFFF;
-  --surface-2:      #F5F6FA;
-  --ink:            #17352A;
-  --accent:         #2C7955;
-  --accent-strong:  #398B65;
+  --surface-2:      #F3F8F5;
+  --ink:            #10201A;
+  --accent:         #17694A;
+  --accent-strong:  #1C7D58;
   --dawn-start:     #E4EAF9;
   --dawn-end:       #FCE7EF;
   --lavender:       #C7CFEA;
   --mint:           #E2F3E8;
-  --divider:        #DDE4E1;
+  --divider:        rgba(16, 32, 26, 0.09);
 
-  /* legacy names → Dawn light */
-  --bg-deep:        #FFFFFF;
+  /* legacy names → Glass Sage light */
+  --bg-deep:        #EAF2EF;
   --bg-card:        #FFFFFF;
-  --bg-card-hover:  #F5F6FA;
-  /* legacy "gold" accent → Dawn jade (a touch lighter than --teal so
-     "next prayer" stays distinct from the deeper "current" jade) */
-  --gold:           #398B65;
-  --gold-light:     #57A47E;
-  --gold-dim:       rgba(57,139,101,0.12);
-  --teal:           #2C7955;
-  --teal-light:     #398B65;
-  --teal-dim:       rgba(44,121,85,0.10);
-  --text-primary:   #17352A;
-  --text-secondary: #52655D;
-  --text-muted:     rgba(23,53,42,0.45);
-  --border:         #DDE4E1;
-  --border-teal:    rgba(44,121,85,0.22);
-  --glow:           rgba(199,207,234,0.50);
-  --glow-teal:      rgba(44,121,85,0.16);
-  --active-bg:      #E2F3E8;
-  --next-bg:        rgba(110,102,176,0.10);
+  --bg-card-hover:  #F3F8F5;
+  /* legacy "gold" (next-prayer) accent → same jade as --teal; the mockup marks
+     the next prayer with a green tint + pill, not a distinct hue. */
+  --gold:           #17694A;
+  --gold-light:     #1C7D58;
+  --gold-dim:       rgba(23,105,74,0.12);
+  --teal:           #17694A;
+  --teal-light:     #1C7D58;
+  --teal-dim:       rgba(23,105,74,0.10);
+  --text-primary:   #10201A;
+  --text-secondary: #4A5A53;
+  --text-muted:     rgba(16,32,26,0.45);
+  --border:         rgba(16,32,26,0.09);
+  --border-teal:    rgba(23,105,74,0.22);
+  --glow:           rgba(143,224,185,0.40);
+  --glow-teal:      rgba(23,105,74,0.16);
+  --active-bg:      rgba(23,105,74,0.13);
+  --next-bg:        rgba(23,105,74,0.13);
   --sunrise-color:  #E39A6B;
   --sunset-color:   #C97E92;
-  --panel-bg:       #F5F6FA;
-  --hero-bg:        linear-gradient(160deg, #E4EAF9 0%, #FCE7EF 100%);
+  --panel-bg:       rgba(255,255,255,0.45);
+  --hero-bg:        rgba(18,48,79,0.84);
   --error-color:    #A52B36;
-  --success:        #2C7955;
-  --prog-bg:        rgba(23,53,42,0.08);
+  --success:        #17694A;
+  --prog-bg:        rgba(16,32,26,0.10);
 
-  /* ── Liquid Glass (CSS approximation) — frosted translucent material.
-     --glass-bg: icon-only chrome (header buttons). --glass-bg-strong: every
-     text-bearing surface/control — opaque enough that dense and dimmed text
-     stays legible over the time-of-day wash, AND that panels remain readable if
-     blur ever fails to composite (no separate @supports fallback needed).
+  /* ── Glass material — frosted translucent. --glass-bg: chrome/cards.
+     --glass-bg-strong: text-dense surfaces, kept opaque enough to stay legible
+     if blur ever fails to composite (no separate @supports fallback needed).
      --glass-blur pairs with -webkit- for WKWebView. */
-  --glass-bg:         rgba(255, 255, 255, 0.55);
-  --glass-bg-strong:  rgba(255, 255, 255, 0.78);
-  --glass-blur:       saturate(170%) blur(22px);
-  --glass-border:     rgba(255, 255, 255, 0.55);
-  --glass-shadow:     0 10px 30px rgba(22, 32, 52, 0.12);
+  --glass-bg:         rgba(255, 255, 255, 0.58);
+  --glass-bg-strong:  rgba(255, 255, 255, 0.80);
+  --glass-blur:       saturate(170%) blur(24px);
+  --glass-border:     rgba(255, 255, 255, 0.75);
+  --glass-shadow:     0 8px 28px rgba(16, 40, 60, 0.10);
   --glass-inset:      inset 0 1px 0 rgba(255, 255, 255, 0.70);
+
+  /* ── Ambient background blobs (fixed, themed) ── */
+  --blob-1: rgba(143, 224, 185, 0.40);
+  --blob-2: rgba(150, 190, 240, 0.38);
+  --blob-3: rgba(143, 224, 185, 0.30);
+
+  /* ── Next-prayer hero (navy glass, light) ── */
+  --hero-fg:     #FFFFFF;
+  --hero-muted:  #B9C9DA;
+  --hero-fill:   #8FE0B9;
+  --hero-border: rgba(255,255,255,0.14);
 }
 
-/* ─── Dawn Edition · Dark (companion) — deep teal night ──────────────────── */
+/* ─── Glass Sage · Dark (companion) — deep forest night ──────────────────── */
 [data-theme="dark"] {
-  --canvas:         #101D27;
-  --surface:        #17252E;
-  --surface-2:      #20303A;
-  --ink:            #F4F7F5;
-  --accent:         #A8DFBD;
-  --accent-strong:  #77BF9C;
+  --canvas:         #0D1D18;
+  --surface:        #13241D;
+  --surface-2:      #1A2E25;
+  --ink:            #F1F3EC;
+  --accent:         #7EDDB0;
+  --accent-strong:  #9CE9C4;
   --dawn-start:     #263249;
   --dawn-end:       #3C2D43;
   --lavender:       #AAB7DA;
-  --mint:           #24443B;
-  --divider:        #33454D;
+  --mint:           #1E3A30;
+  --divider:        rgba(255,255,255,0.10);
 
-  --bg-deep:        #101D27;
-  --bg-card:        #17252E;
-  --bg-card-hover:  #20303A;
-  --gold:           #77BF9C;
-  --gold-light:     #92CFAE;
-  --gold-dim:       rgba(119,191,156,0.18);
-  --teal:           #A8DFBD;
-  --teal-light:     #77BF9C;
-  --teal-dim:       rgba(168,223,189,0.14);
-  --text-primary:   #F4F7F5;
-  --text-secondary: #B3C3BE;
-  --text-muted:     rgba(179,195,190,0.55);
-  --border:         #33454D;
-  --border-teal:    rgba(168,223,189,0.26);
-  --glow:           rgba(170,183,218,0.28);
-  --glow-teal:      rgba(168,223,189,0.26);
-  --active-bg:      #24443B;
-  --next-bg:        rgba(170,183,218,0.12);
+  --bg-deep:        #0D1D18;
+  --bg-card:        #13241D;
+  --bg-card-hover:  #1A2E25;
+  --gold:           #7EDDB0;
+  --gold-light:     #9CE9C4;
+  --gold-dim:       rgba(126,221,176,0.18);
+  --teal:           #7EDDB0;
+  --teal-light:     #9CE9C4;
+  --teal-dim:       rgba(126,221,176,0.14);
+  --text-primary:   #F1F3EC;
+  --text-secondary: #B7C5BA;
+  --text-muted:     rgba(183,197,186,0.55);
+  --border:         rgba(255,255,255,0.10);
+  --border-teal:    rgba(126,221,176,0.26);
+  --glow:           rgba(40,170,120,0.30);
+  --glow-teal:      rgba(126,221,176,0.26);
+  --active-bg:      rgba(126,221,176,0.17);
+  --next-bg:        rgba(126,221,176,0.17);
   --sunrise-color:  #E6A277;
   --sunset-color:   #D694A6;
-  --panel-bg:       #17252E;
-  --hero-bg:        linear-gradient(160deg, #263249 0%, #3C2D43 100%);
+  --panel-bg:       rgba(255,255,255,0.06);
+  --hero-bg:        rgba(34,150,106,0.34);
   --error-color:    #FFB9BF;
-  --success:        #A8DFBD;
-  --prog-bg:        rgba(255,255,255,0.08);
+  --success:        #7EDDB0;
+  --prog-bg:        rgba(255,255,255,0.12);
 
-  /* ── Liquid Glass — dark companion ── */
-  --glass-bg:         rgba(26, 40, 50, 0.52);
-  --glass-bg-strong:  rgba(26, 40, 50, 0.76);
-  --glass-blur:       saturate(155%) blur(22px);
-  --glass-border:     rgba(255, 255, 255, 0.12);
-  --glass-shadow:     0 12px 34px rgba(0, 0, 0, 0.45);
+  /* ── Glass material — dark companion ── */
+  --glass-bg:         rgba(255, 255, 255, 0.08);
+  --glass-bg-strong:  rgba(255, 255, 255, 0.13);
+  --glass-blur:       saturate(160%) blur(24px);
+  --glass-border:     rgba(255, 255, 255, 0.14);
+  --glass-shadow:     0 8px 28px rgba(0, 0, 0, 0.26);
   --glass-inset:      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+
+  --blob-1: rgba(40, 170, 120, 0.30);
+  --blob-2: rgba(214, 160, 80, 0.24);
+  --blob-3: rgba(40, 170, 120, 0.22);
+
+  /* ── Next-prayer hero (green glass, dark) ── */
+  --hero-fg:     #F1FBF4;
+  --hero-muted:  #CFE3D6;
+  --hero-fill:   #E9C27E;
+  --hero-border: rgba(170,240,205,0.24);
 }
 
 /* ─── Liquid Glass utility ─────────────────────────────────────────────────
@@ -139,17 +158,28 @@ html {
 
 /* ─── Body ───────────────────────────────────────────────────────────────── */
 body {
-  font-family: 'DM Sans', sans-serif;
-  /* Time-of-day wash (set from the solar phase); falls back to the flat canvas
-     before JS runs and whenever --sky-bg is unset. */
-  background: var(--sky-bg, var(--bg-deep));
-  background-size: cover;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'DM Sans', system-ui, sans-serif;
+  background: var(--bg-deep);
   color: var(--text-primary);
   min-height: 100vh;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  transition: background 0.8s ease, color 0.4s;
+  transition: background 0.4s ease, color 0.4s;
+}
+
+/* Ambient background blobs — fixed, decorative, behind all content. Replaces
+   the time-of-day wash; three large soft radials themed per light/dark. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at -6% -4%, var(--blob-1) 0%, rgba(0,0,0,0) 44%),
+    radial-gradient(circle at 106% 32%, var(--blob-2) 0%, rgba(0,0,0,0) 46%),
+    radial-gradient(circle at -2% 104%, var(--blob-3) 0%, rgba(0,0,0,0) 44%);
 }
 
 @keyframes ambientShift {
