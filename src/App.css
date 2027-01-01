@@ -45,6 +45,19 @@
   --error-color:    #A52B36;
   --success:        #2C7955;
   --prog-bg:        rgba(23,53,42,0.08);
+
+  /* ── Liquid Glass (CSS approximation) — frosted translucent material.
+     --glass-bg: icon-only chrome (header buttons). --glass-bg-strong: every
+     text-bearing surface/control — opaque enough that dense and dimmed text
+     stays legible over the time-of-day wash, AND that panels remain readable if
+     blur ever fails to composite (no separate @supports fallback needed).
+     --glass-blur pairs with -webkit- for WKWebView. */
+  --glass-bg:         rgba(255, 255, 255, 0.55);
+  --glass-bg-strong:  rgba(255, 255, 255, 0.78);
+  --glass-blur:       saturate(170%) blur(22px);
+  --glass-border:     rgba(255, 255, 255, 0.55);
+  --glass-shadow:     0 10px 30px rgba(22, 32, 52, 0.12);
+  --glass-inset:      inset 0 1px 0 rgba(255, 255, 255, 0.70);
 }
 
 /* ─── Dawn Edition · Dark (companion) — deep teal night ──────────────────── */
@@ -86,6 +99,31 @@
   --error-color:    #FFB9BF;
   --success:        #A8DFBD;
   --prog-bg:        rgba(255,255,255,0.08);
+
+  /* ── Liquid Glass — dark companion ── */
+  --glass-bg:         rgba(26, 40, 50, 0.52);
+  --glass-bg-strong:  rgba(26, 40, 50, 0.76);
+  --glass-blur:       saturate(155%) blur(22px);
+  --glass-border:     rgba(255, 255, 255, 0.12);
+  --glass-shadow:     0 12px 34px rgba(0, 0, 0, 0.45);
+  --glass-inset:      inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+/* ─── Liquid Glass utility ─────────────────────────────────────────────────
+   Shared frosted-glass material. Elements keep their own border-radius/padding;
+   this only sets the translucent fill, blur, specular edge and depth shadow. */
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-inset);
+}
+.glass-strong { background: var(--glass-bg-strong); }
+/* Fallback where backdrop-filter is unavailable: fall back to the more opaque
+   fill so text stays legible instead of sitting on a see-through panel. */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass, .glass-strong { background: var(--glass-bg-strong); }
 }
 
 /* ─── Reset ──────────────────────────────────────────────────────────────── */
@@ -222,7 +260,9 @@ body {
   align-items: center;
   justify-content: center;
   transition: all 0.25s;
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow), var(--glass-inset);
 }
 
 .icon-action:hover,
@@ -3041,3 +3081,87 @@ input:checked + .slider::before { transform: translateX(20px); background: #fff;
     column-gap: max(24px, calc(env(viewport-segment-left 1 0, 0px) - env(viewport-segment-right 0 0, 0px)));
   }
 }
+
+/* ═══ Liquid Glass — material applied across chrome & content surfaces ════════
+   Frosted panels over the time-of-day page wash. Accent "active/selected" states
+   keep their solid fills (their 2-class selectors beat these by specificity). The
+   countdown hero and onboarding sky stay solid gradients (excluded). Blur lives
+   ONLY on Tier-1 containers — one layer each, never nested inside another blur —
+   because stacked backdrop-filter is expensive in WKWebView. */
+
+/* ── Tier 1 · Glass containers ───────────────────────────────────────────────
+   Large panels, sheets, dropdowns and the floating nav: surfaces that sit over
+   scrolling content, where the blur actually reads. Their inner controls are
+   Tier 2 (tint only), so a Tier-1 blur never contains another blur layer. */
+.tabs,
+.lang-menu,
+.city-search-list,
+.sun-strip,
+.prayers-grid,
+.azan-status,
+.compass-rose,
+.mosques-controls,
+.mosque-card,
+.settings-panel,
+.weekly-table-wrap,
+.onb-methods,
+.onb-private-card,
+.onb-status,
+.launch-logo {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), var(--glass-inset);
+}
+
+/* ── Tier 2 · Controls, chips & inputs — translucent tint, NO blur ────────────
+   Buttons, selects, text inputs and chips. They sit on the static wash (a blur
+   would show nothing) or inside a Tier-1 panel (a blur would nest). backdrop-
+   filter is also unreliable on native form controls in WKWebView, so it is
+   explicitly cleared here (some base rules still set their own). box-shadow is
+   left to each element's own + active-state rules. */
+.hijri-chip,
+.btn-secondary,
+.btn-locate,
+.day-btn,
+.theme-btn,
+.settings-close,
+.preset-btn,
+.tasbih-reset,
+.stepper button,
+.offset-control button,
+.mosques-loc-status,
+.launch-chip,
+.search-input,
+.method-select,
+.number-grid input,
+.stepper input,
+.notif-prayer-card,
+.mosque-card-iqamah,
+.mosque-iqamah-pill,
+.mosque-icon-btn,
+.mosque-form-label input,
+.mosque-form-label textarea {
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Tasbih counter: a Tier-1 surface, but keeps its own ring shadow in BOTH themes
+   (do not overwrite box-shadow — that made the ring diverge light vs dark). */
+.tasbih-button {
+  background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Gold-tinted panel keeps its warm identity but gains frosted depth */
+.mosques-home {
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* Frame the weekly timetable as its own glass panel */
+.weekly-table-wrap { border-radius: 16px; padding: 4px 10px; }
