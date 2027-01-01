@@ -40,8 +40,7 @@ import { getRamadanState } from './features/ramadan/dateEngine';
 import { ramadanNotificationsForDay, DEFAULT_IMSAK_MINUTES } from './features/ramadan/notifications';
 import { useT } from './i18n';
 import { reportError, reportEvent } from './utils/monitoring';
-import PrayerIcon, { IconSunrise, IconMaghrib } from './components/PrayerIcon';
-import { getSolarVisual } from './utils/solar';
+import PrayerIcon from './components/PrayerIcon';
 import { localizeDigits } from './utils/digits';
 import { observeFoldLayout } from './utils/foldLayout';
 
@@ -75,7 +74,6 @@ const NOTIFICATION_ID_SPAN = 300;
 const defaultSettings = {
   use24h: false,
   theme: 'light',
-  adaptiveSky: true,
   azanEnabled: false,
   azanSource: DEFAULT_ADHAN_SOURCE,
   notifEnabled: false,
@@ -219,75 +217,6 @@ function formatHijriDate(hijri, lang) {
     return `${localizeDigits(hijri.day, 'bn')} ${hijri.monthNameBn} ${localizeDigits(hijri.year, 'bn')} হিজরি`;
   }
   return `${hijri.day} ${hijri.monthNameEn} ${hijri.year} AH`;
-}
-
-// Schematic solar arc for the countdown card: a horizon line, the sun's daily
-// path, and a body whose x = chronological progress and y = elevation (both
-// 0..1 from getSolarVisual). By day a glowing, slowly-spinning sun; by night a
-// crescent moon with twinkling stars. The body glides to its new position as
-// the clock advances (position recomputed each minute). Purely decorative and
-// hidden from assistive tech; all motion is disabled under prefers-reduced-motion.
-function SolarArc({ visual }) {
-  if (!visual) return null;
-  const W = 100, H = 44, pad = 7, horizon = 34, peak = 7;
-  const x = pad + Math.max(0, Math.min(1, visual.markerX)) * (W - 2 * pad);
-  const y = horizon - Math.max(0, Math.min(1, visual.markerY)) * (horizon - peak);
-  const isMoon = visual.markerKind === 'moon';
-  const rays = Array.from({ length: 8 }, (_, i) => {
-    const a = (Math.PI / 4) * i;
-    return { x1: Math.cos(a) * 5, y1: Math.sin(a) * 5, x2: Math.cos(a) * 7.4, y2: Math.sin(a) * 7.4 };
-  });
-  return (
-    <svg
-      className="solar-arc"
-      viewBox={`0 0 ${W} ${H}`}
-      preserveAspectRatio="xMidYMid meet"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d={`M ${pad} ${horizon} Q ${W / 2} ${peak - 7} ${W - pad} ${horizon}`}
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.32"
-        strokeWidth="1.25"
-        strokeDasharray="2 3"
-      />
-      <line
-        x1={pad} y1={horizon} x2={W - pad} y2={horizon}
-        stroke="currentColor" strokeOpacity="0.28" strokeWidth="1"
-      />
-      <g className="solar-body" transform={`translate(${x} ${y})`}>
-        <g className={`solar-body-inner ${isMoon ? 'is-moon' : 'is-sun'}`}>
-          {isMoon ? (
-            <>
-              <mask id="solarCrescent">
-                <circle r="3.6" fill="#fff" />
-                <circle cx="1.7" cy="-0.9" r="3.1" fill="#000" />
-              </mask>
-              <circle className="solar-halo" r="5.4" fill="currentColor" fillOpacity="0.12" />
-              <circle r="3.6" fill="currentColor" fillOpacity="0.95" mask="url(#solarCrescent)" />
-              <g className="solar-stars">
-                <circle cx="6.6" cy="-3.4" r="0.55" fill="currentColor" />
-                <circle cx="8.1" cy="0.6" r="0.45" fill="currentColor" />
-                <circle cx="5.7" cy="2.9" r="0.4" fill="currentColor" />
-              </g>
-            </>
-          ) : (
-            <>
-              <g className="solar-rays" stroke="var(--card-accent)" strokeWidth="0.85" strokeLinecap="round" strokeOpacity="0.55">
-                {rays.map((r, i) => (
-                  <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
-                ))}
-              </g>
-              <circle className="solar-halo" r="6" fill="var(--card-accent)" fillOpacity="0.22" />
-              <circle r="3.3" fill="var(--card-accent)" />
-            </>
-          )}
-        </g>
-      </g>
-    </svg>
-  );
 }
 
 // Header language switcher: a globe icon that opens a small menu of the
@@ -499,35 +428,6 @@ export default function App() {
     });
   }, []);
 
-  // ── Adaptive sky visual for the countdown card (recomputed each minute via `now`) ──
-  // Sky uses the true absolute instant + coords (astronomically correct everywhere).
-  const solarVisual = React.useMemo(
-    () => getSolarVisual({
-      now,
-      coords: userCoords,
-      appearance: resolvedTheme,
-      adaptiveSky: settings.adaptiveSky !== false,
-    }),
-    [now, userCoords, resolvedTheme, settings.adaptiveSky],
-  );
-
-  // ── Living background: recolor the whole PAGE by time of day. The same sun/moon
-  // phase that drives the card is rendered as a bold full-page background wash, and
-  // --bg-deep (the bottom nav-fade) is pinned to the wash's end colour so the fade
-  // blends into it. Cards and every other surface stay on their flat theme tokens,
-  // so they read as neutral panels on a living background. Reverts to the flat page
-  // when adaptive sky is off or there is no location yet (source !== 'computed'). ──
-  useEffect(() => {
-    const el = document.documentElement;
-    const v = solarVisual;
-    if (v && v.source === 'computed') {
-      el.style.setProperty('--sky-bg', `linear-gradient(170deg, ${v.bgStart} 0%, ${v.bgEnd} 100%)`);
-      el.style.setProperty('--bg-deep', v.bgEnd);
-    } else {
-      el.style.removeProperty('--sky-bg');
-      el.style.removeProperty('--bg-deep');
-    }
-  }, [solarVisual]);
 
   // ── City-local now (TIME-02): prayer comparisons use the viewed city's clock ──
   const cityTimeZone = data?.meta?.timezone || null;
@@ -1128,21 +1028,6 @@ export default function App() {
             </div>
 
             <div className="setting-group">
-              <label className="setting-label">{t('settings.adaptiveSky')}</label>
-              <div className="toggle-row">
-                <button
-                  className={`theme-btn ${settings.adaptiveSky ? 'active' : ''}`}
-                  onClick={() => updateSetting('adaptiveSky', true)}
-                >{t('settings.adaptiveSky.on')}</button>
-                <button
-                  className={`theme-btn ${!settings.adaptiveSky ? 'active' : ''}`}
-                  onClick={() => updateSetting('adaptiveSky', false)}
-                >{t('settings.adaptiveSky.off')}</button>
-              </div>
-              <p className="setting-hint">{t('settings.adaptiveSky.hint')}</p>
-            </div>
-
-            <div className="setting-group">
               <label className="setting-label">{t('settings.timeFormat')}</label>
               <div className="toggle-row">
                 <button
@@ -1594,24 +1479,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Sun strip */}
-            <div className="sun-strip">
-              <div className="sun-item rise">
-                <div className="sun-icon"><IconSunrise size={18} /></div>
-                <div className="sun-detail">
-                  <div className="sun-label">{t('sun.sunrise')}</div>
-                  <div className="sun-time">{formatTime(data.timings.Sunrise, settings.use24h, lang)}</div>
-                </div>
-              </div>
-              <div className="sun-item set">
-                <div className="sun-icon"><IconMaghrib size={18} /></div>
-                <div className="sun-detail">
-                  <div className="sun-label">{t('sun.sunset')}</div>
-                  <div className="sun-time">{formatTime(data.timings.Sunset, settings.use24h, lang)}</div>
-                </div>
-              </div>
-            </div>
-
             {/* Tabs */}
             <div className="tabs">
               {tabList.map(tab => (
@@ -1620,7 +1487,7 @@ export default function App() {
                   className={`tab-btn ${activeTab === tab ? 'active' : ''}`}
                   onClick={() => handleTabChange(tab)}
                 >
-                  <TabIcon name={tab} />
+                  <span className="tab-pill"><TabIcon name={tab} /></span>
                   <span className="tab-label">{t(`tab.${tab}`)}</span>
                 </button>
               ))}
@@ -1632,70 +1499,49 @@ export default function App() {
               <div className="today-pane">
                 <div className="today-grid">
                   <div className="today-col today-col-hero">
-                {/* ── Countdown Hero (top) ── */}
+                {/* ── Next-prayer hero ── */}
                 {nextPrayerData && (
-                  <div
-                    className="countdown-hero"
-                    style={{
-                      background: `linear-gradient(160deg, ${solarVisual.gradientStart} 0%, ${solarVisual.gradientEnd} 100%)`,
-                      color: solarVisual.textColor,
-                      '--card-accent': solarVisual.accentColor,
-                      '--card-track': solarVisual.trackColor,
-                    }}
-                  >
-                    <div className="countdown-hero-top-bar" />
-
-                    {/* Solar arc: sun/moon position along its daily path */}
-                    <SolarArc visual={solarVisual} />
-
-                    <div className="countdown-hero-names">
-                      <span className="countdown-name-ar">{nextPrayerData.arabic}</span>
-                      <span className="countdown-name-en">{prayerLabel(t, nextPrayerData.key)}</span>
+                  <div className="countdown-hero">
+                    <div className="hero-top">
+                      <span className="hero-eyebrow">{t('countdown.nextPrayer')}</span>
+                      <span className="hero-begins">
+                        {t('countdown.beginsAt')} {formatTime(data.timings[nextPrayerData.key], settings.use24h, lang)}
+                      </span>
                     </div>
-                    <div className="countdown-hero-label">{nextPrayerData.key === 'Sunrise' ? t('countdown.untilSunrise') : t('countdown.timeRemaining')}</div>
-                    <div className="countdown-digits">
-                      <div className="digit-block">
-                        <span className="digit-num">{n(pad(countdown.h))}</span>
-                        <span className="digit-label">{t('countdown.hours')}</span>
-                      </div>
-                      <span className="digit-sep">:</span>
-                      <div className="digit-block">
-                        <span className="digit-num">{n(pad(countdown.m))}</span>
-                        <span className="digit-label">{t('countdown.minutes')}</span>
-                      </div>
-                      <span className="digit-sep">:</span>
-                      <div className="digit-block">
-                        <span className="digit-num">{n(pad(countdown.s))}</span>
-                        <span className="digit-label">{t('countdown.seconds')}</span>
-                      </div>
+                    <div className="hero-name">
+                      <span className="hero-name-en">{prayerLabel(t, nextPrayerData.key)}</span>
+                      <span className="hero-name-ar">{nextPrayerData.arabic}</span>
                     </div>
-                    {/* Prayer time */}
-                    <div className="countdown-prayer-time">
-                      ◈ {t('countdown.beginsAt')} {formatTime(data.timings[nextPrayerData.key], settings.use24h, lang)}
+                    <div className="hero-countdown">
+                      <span className="hero-count">
+                        {n(countdown.h)}:{n(pad(countdown.m))}:{n(pad(countdown.s))}
+                      </span>
+                      <span className="hero-remaining">
+                        {nextPrayerData.key === 'Sunrise' ? t('countdown.untilSunrise') : t('countdown.remaining')}
+                      </span>
                     </div>
-                    {/* Progress inside hero */}
                     {progress && (
-                      <div className="countdown-progress">
-                        <div className="countdown-progress-fill" style={{ width: `${progress.progress}%` }} />
-                      </div>
-                    )}
-                    {progress && (
-                      <div className="countdown-progress-labels">
-                        <span>{prayerLabel(t, progress.prevKey)}</span>
-                        <span>{n(Math.round(progress.progress))}%</span>
-                        <span>{prayerLabel(t, progress.nextKey)}</span>
-                      </div>
+                      <>
+                        <div className="hero-progress">
+                          <div className="hero-progress-fill" style={{ width: `${progress.progress}%` }} />
+                        </div>
+                        <div className="hero-endpoints">
+                          <span>{prayerLabel(t, progress.prevKey)} · {formatTime(data.timings[progress.prevKey], settings.use24h, lang)}</span>
+                          <span>{prayerLabel(t, progress.nextKey)} · {formatTime(data.timings[progress.nextKey], settings.use24h, lang)}</span>
+                        </div>
+                      </>
                     )}
                   </div>
                 )}
                   </div>
                   <div className="today-col today-col-list">
 
-                {/* Section divider */}
-                <div className="section-divider">
-                  <span className="div-line" />
-                  <span className="div-icon">☽</span>
-                  <span className="div-line" />
+                {/* Today's prayers heading + see-week link */}
+                <div className="today-list-head">
+                  <h2 className="today-list-title">{t('today.prayersTitle')}</h2>
+                  <button type="button" className="see-week-link" onClick={() => handleTabChange('weekly')}>
+                    {t('today.seeWeek')}
+                  </button>
                 </div>
 
                 {/* Prayer cards */}
@@ -1703,6 +1549,8 @@ export default function App() {
                   {PRAYERS.map(p => {
                     const isNext   = p.key === nextPrayer;
                     const isActive = p.key === activePrayer;
+                    const cfg      = settings.notifications[p.key];
+                    const alertOn  = !!cfg?.enabled;
                     return (
                       <div
                         key={p.key}
@@ -1719,24 +1567,29 @@ export default function App() {
                             <div className="prayer-arabic">{p.arabic}</div>
                           </div>
                         </div>
-                        <div className="prayer-time">
-                          {formatTime(data.timings[p.key], settings.use24h, lang)}
+                        <div className="prayer-right">
+                          <div className="prayer-time">
+                            {formatTime(data.timings[p.key], settings.use24h, lang)}
+                          </div>
+                          {cfg && (
+                            <button
+                              type="button"
+                              className={`prayer-bell ${alertOn ? 'on' : ''}`}
+                              aria-pressed={alertOn}
+                              aria-label={t(alertOn ? 'prayer.alertOn' : 'prayer.alertOff', { prayer: prayerLabel(t, p.key) })}
+                              onClick={() => updatePrayerNotification(p.key, { enabled: !alertOn })}
+                            >
+                              <svg viewBox="0 0 24 24" width="18" height="18" fill={alertOn ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                                {!alertOn && <line x1="3" y1="3" x2="21" y2="21" stroke="currentColor" strokeWidth="1.6" />}
+                              </svg>
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
                   })}
-                </div>
-
-                {/* Azan status bar */}
-                <div className="azan-status">
-                  <span className={`azan-dot ${settings.azanEnabled ? 'on' : 'off'}`} />
-                  <span>
-                    {settings.azanEnabled ? t('azan.statusOn') : t('azan.statusOff')}
-                    {settings.notifEnabled ? ' ' + t('azan.notifSuffix', { minutes: settings.notifMinutes }) : ''}
-                  </span>
-                  <button className="azan-settings-link" onClick={() => setShowSettings(true)}>
-                    {t('azan.configure')}
-                  </button>
                 </div>
                   </div>
                 </div>
