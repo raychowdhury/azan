@@ -34,14 +34,30 @@ const ANCHORS = {
 
 const ACCENT = { light: '#2C7955', dark: '#A8DFBD' };
 
+// ── Page-background wash: a MEDIUM time-of-day tint behind the content. It is
+// blended toward the theme's base canvas enough to stay tasteful, but kept
+// present enough that the Liquid-Glass panels layered on top have real colour to
+// refract and frost. Content sits on translucent glass surfaces, so the wash
+// reads as the coloured depth *through* the glass rather than a flat fill.
+const BG_BASE   = { light: '#FFFFFF', dark: '#101D27' };
+const BG_SOFTEN = { light: 0.66, dark: 0.38 }; // fraction blended toward the base
+export function skyBackground(gradStart, gradEnd, mode) {
+  const base = BG_BASE[mode];
+  const k = BG_SOFTEN[mode];
+  return { bgStart: mixHex(gradStart, base, k), bgEnd: mixHex(gradEnd, base, k) };
+}
+
 // Fixed Dawn fallback (adaptive off, or missing/invalid solar data).
 export function fixedDawn(appearance = 'light') {
   const mode = appearance === 'dark' ? 'dark' : 'light';
   const a = ANCHORS[mode].dawn;
+  const { bgStart, bgEnd } = skyBackground(a.grad[0], a.grad[1], mode);
   return {
     phase: 'dawn',
     gradientStart: a.grad[0],
     gradientEnd: a.grad[1],
+    bgStart,
+    bgEnd,
     textColor: a.text,
     accentColor: ACCENT[mode],
     trackColor: a.track,
@@ -163,10 +179,16 @@ export function getSolarVisual({ now = new Date(), coords = null, appearance = '
   const markerX = rising ? dayFrac * 0.5 : 1 - dayFrac * 0.5;
   const markerKind = elev > -0.833 ? 'sun' : 'moon';
 
+  const gradientStart = mixHex(A.grad[0], B.grad[0], t);
+  const gradientEnd = mixHex(A.grad[1], B.grad[1], t);
+  const { bgStart, bgEnd } = skyBackground(gradientStart, gradientEnd, mode);
+
   return {
     phase: labelFor(aKey, bKey, t),
-    gradientStart: mixHex(A.grad[0], B.grad[0], t),
-    gradientEnd: mixHex(A.grad[1], B.grad[1], t),
+    gradientStart,
+    gradientEnd,
+    bgStart,
+    bgEnd,
     textColor: mixHex(A.text, B.text, t),
     accentColor: ACCENT[mode],
     trackColor: t < 0.5 ? A.track : B.track,

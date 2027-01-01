@@ -427,6 +427,24 @@ export default function App() {
     [now, userCoords, resolvedTheme, settings.adaptiveSky],
   );
 
+  // ── Living background: recolor the whole PAGE by time of day. The same sun/moon
+  // phase that drives the card is rendered as a bold full-page background wash, and
+  // --bg-deep (the bottom nav-fade) is pinned to the wash's end colour so the fade
+  // blends into it. Cards and every other surface stay on their flat theme tokens,
+  // so they read as neutral panels on a living background. Reverts to the flat page
+  // when adaptive sky is off or there is no location yet (source !== 'computed'). ──
+  useEffect(() => {
+    const el = document.documentElement;
+    const v = solarVisual;
+    if (v && v.source === 'computed') {
+      el.style.setProperty('--sky-bg', `linear-gradient(170deg, ${v.bgStart} 0%, ${v.bgEnd} 100%)`);
+      el.style.setProperty('--bg-deep', v.bgEnd);
+    } else {
+      el.style.removeProperty('--sky-bg');
+      el.style.removeProperty('--bg-deep');
+    }
+  }, [solarVisual]);
+
   // ── City-local now (TIME-02): prayer comparisons use the viewed city's clock ──
   const cityTimeZone = data?.meta?.timezone || null;
   const cityNow = React.useMemo(() => cityLocalNow(now, cityTimeZone), [now, cityTimeZone]);
