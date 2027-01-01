@@ -2124,7 +2124,7 @@ input:checked + .slider::before { transform: translateX(20px); background: #fff;
   border-radius: 10px;
   border: 1px solid rgba(255,255,255,0.12);
   background: rgba(255,255,255,0.04);
-  color: var(--text, #fff);
+  color: var(--text-primary);
   font-size: 0.85rem;
   cursor: pointer;
 }
@@ -2176,7 +2176,7 @@ input:checked + .slider::before { transform: translateX(20px); background: #fff;
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  padding: calc(20px + env(safe-area-inset-top, 0px)) 28px calc(28px + env(safe-area-inset-bottom, 0px));
+  padding: calc(20px + env(safe-area-inset-top, 0px)) max(28px, env(safe-area-inset-right, 0px)) calc(28px + env(safe-area-inset-bottom, 0px)) max(28px, env(safe-area-inset-left, 0px));
   background: var(--sky-grad, var(--bg-deep));
   color: var(--text-primary);
   overflow-y: auto;
@@ -2917,6 +2917,21 @@ input:checked + .slider::before { transform: translateX(20px); background: #fff;
    Older WebViews without these features simply keep the compact layout.
    ───────────────────────────────────────────────────────────────────────── */
 
+/* Compact: the folded Duo's side status cluster sits beside the header row, so
+   inset just that row and let the content below keep full width. Side panels
+   start higher, so they are inset whole. Physical sides on purpose: the cluster
+   does not move under dir="rtl". 14px is the container's own gutter. */
+@media (max-width: 767.98px) {
+  .location-banner-row {
+    padding-left: max(0px, calc(env(safe-area-inset-left, 0px) - 14px));
+    padding-right: max(0px, calc(env(safe-area-inset-right, 0px) - 14px));
+  }
+  .settings-panel {
+    padding-left: max(22px, env(safe-area-inset-left, 0px));
+    padding-right: max(22px, env(safe-area-inset-right, 0px));
+  }
+}
+
 /* M1 — Adaptive navigation: bottom bar (compact) → left rail (wide).
    The threshold is a nav-placement proxy; the two-pane content decision uses a
    container query (added with the Today two-pane). If a layout can't fit, it
@@ -2929,13 +2944,27 @@ input:checked + .slider::before { transform: translateX(20px); background: #fff;
      inline-start edge: physical left in LTR, physical right in RTL. */
   .app {
     --rail-safe: env(safe-area-inset-left, 0px);
+    --end-safe: env(safe-area-inset-right, 0px);
     padding-inline-start: calc(100px + var(--rail-safe));
   }
-  [dir="rtl"] .app { --rail-safe: env(safe-area-inset-right, 0px); }
+  [dir="rtl"] .app {
+    --rail-safe: env(safe-area-inset-right, 0px);
+    --end-safe: env(safe-area-inset-left, 0px);
+  }
 
   /* No bottom bar in wide mode, so drop the large bottom padding reserved for it. */
   .container {
     padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    /* The unfolded Duo reserves its trailing edge for the clock/status cluster
+       (84px on the right, 0 on top), so keep content and buttons clear of it. */
+    padding-inline-end: max(20px, var(--end-safe));
+  }
+
+  /* Side panels (Settings, Hijri calendar, mosque form) sit on that same edge;
+     without this the status cluster hides their close button. */
+  .settings-panel {
+    width: min(calc(360px + var(--end-safe, 0px)), 96vw);
+    padding-inline-end: max(22px, var(--end-safe, 0px));
   }
 
   /* Bottom bar → vertical rail. Reset every physical inset first, then place it

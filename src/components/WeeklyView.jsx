@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { formatTime, PRAYERS } from '../utils/prayers';
+import { weekFrom } from '../utils/api';
 import { localizeDigits } from '../utils/digits';
 import PrayerIcon from './PrayerIcon';
 
 const OBLIGATORY = PRAYERS.filter(p => p.obligatory);
 
-export default function WeeklyView({ weeklyData, loading, use24h, t, lang }) {
+export default function WeeklyView({ weeklyData, loading, now, use24h, t, lang }) {
   const [selectedDay, setSelectedDay] = useState(null);
 
   if (loading) {
@@ -25,11 +26,8 @@ export default function WeeklyView({ weeklyData, loading, use24h, t, lang }) {
     );
   }
 
-  // Show only 7 days starting from today
-  const todayNum = new Date().getDate();
-  const monthData = Array.isArray(weeklyData) ? weeklyData : [];
-  const todayIndex = monthData.findIndex(d => parseInt(d.date.gregorian.day) === todayNum);
-  const week = monthData.slice(todayIndex >= 0 ? todayIndex : 0, (todayIndex >= 0 ? todayIndex : 0) + 7);
+  // Show only 7 days starting from the selected city's today
+  const week = weekFrom(weeklyData, now);
 
   const focusDay = selectedDay !== null ? week[selectedDay] : null;
 
