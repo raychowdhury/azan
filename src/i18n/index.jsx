@@ -13,9 +13,9 @@ import { localizeDigits } from '../utils/digits';
 const CATALOGS = { en, ar, bn };
 
 export const LANGUAGES = [
-  { id: 'en', label: 'English',  nativeLabel: 'English', dir: 'ltr' },
-  { id: 'ar', label: 'Arabic',   nativeLabel: 'العربية', dir: 'rtl' },
-  { id: 'bn', label: 'Bangla',   nativeLabel: 'বাংলা',   dir: 'ltr' },
+  { id: 'en', label: 'English',  nativeLabel: 'English', shortLabel: 'EN',  dir: 'ltr' },
+  { id: 'ar', label: 'Arabic',   nativeLabel: 'العربية', shortLabel: 'ع',   dir: 'rtl' },
+  { id: 'bn', label: 'Bangla',   nativeLabel: 'বাংলা',   shortLabel: 'বাং', dir: 'ltr' },
 ];
 
 const STORAGE_KEY = 'lang';

@@ -214,11 +214,142 @@ body {
   width: 38px;
   height: 38px;
   border-radius: 11px !important;
-  background: var(--bg-card-hover) !important;
-  border: 1px solid var(--border) !important;
+  background: var(--glass-bg) !important;
+  border: 1px solid var(--glass-border) !important;
   color: var(--text-primary) !important;
 }
 .icon-action svg { width: 16px; height: 16px; }
+
+/* ─── Header language switcher ───────────────────────────────────────────── */
+.lang-switch {
+  position: relative;
+  display: inline-flex;
+}
+.lang-trigger .lang-code {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.lang-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  min-width: 170px;
+  padding: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: fadeUp 0.18s ease-out;
+}
+.lang-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  text-align: start;
+  transition: background 0.2s;
+}
+.lang-menu-item:hover { background: var(--bg-card-hover); }
+.lang-menu-item.active { color: var(--teal); font-weight: 600; }
+.lang-menu-check { color: var(--teal); font-weight: 700; }
+
+/* ─── Motion polish (micro-interactions) ─────────────────────────────────────
+   All of these are neutralized by the universal prefers-reduced-motion block. */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn  { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes colonBlink {
+  0%, 46%  { opacity: 0.85; }
+  54%, 96% { opacity: 0.22; }
+  100%     { opacity: 0.85; }
+}
+
+/* Tab-switch entrance (keyed remount replays this on every tab change) */
+.tab-view { animation: fadeUp 0.34s cubic-bezier(0.25, 0.8, 0.25, 1); }
+
+/* Prayer cards fade in with a gentle stagger (container provides the movement) */
+.prayers-grid .prayer-card { animation: fadeIn 0.4s ease-out both; }
+.prayers-grid .prayer-card:nth-child(1) { animation-delay: 0.03s; }
+.prayers-grid .prayer-card:nth-child(2) { animation-delay: 0.07s; }
+.prayers-grid .prayer-card:nth-child(3) { animation-delay: 0.11s; }
+.prayers-grid .prayer-card:nth-child(4) { animation-delay: 0.15s; }
+.prayers-grid .prayer-card:nth-child(5) { animation-delay: 0.19s; }
+.prayers-grid .prayer-card:nth-child(6) { animation-delay: 0.23s; }
+
+/* Countdown colon blink — a quiet clock tick */
+.digit-sep { animation: colonBlink 2s ease-in-out infinite; }
+
+/* Press feedback: quick press-down, smooth spring-back via the base transition */
+.icon-action:active { transform: scale(0.92); transition: transform 0.08s ease; }
+.tab-btn { transition: color 0.2s, background 0.2s, border-color 0.2s, transform 0.12s ease; }
+.tab-btn:active { transform: scale(0.94); transition: transform 0.08s ease; }
+.prayer-card { transition: background 0.2s, border-color 0.2s, box-shadow 0.25s, transform 0.18s ease; }
+.hijri-chip-caret { transition: transform 0.2s ease; }
+.hijri-chip:hover .hijri-chip-caret { transform: translateX(2px); }
+
+/* Language switcher polish */
+.lang-trigger:active { transform: scale(0.92); transition: transform 0.08s ease; }
+.lang-menu { transform-origin: top right; }
+[dir="rtl"] .lang-menu { transform-origin: top left; }
+.lang-menu-item { animation: fadeIn 0.22s ease-out both; }
+.lang-menu-item:nth-child(1) { animation-delay: 0.03s; }
+.lang-menu-item:nth-child(2) { animation-delay: 0.08s; }
+.lang-menu-item:nth-child(3) { animation-delay: 0.13s; }
+.lang-menu-item:active { transform: scale(0.97); transition: transform 0.08s ease; }
+.lang-menu-check { animation: popIn 0.26s ease-out both; }
+
+/* Living palette: ease the recolor of large surfaces when the phase/theme shifts
+   (minute-to-minute changes are already gradual; this smooths theme/city jumps). */
+.location-banner, .sun-strip, .section-divider, .azan-status,
+.weekly-wrap, .qibla-wrap, .settings-panel {
+  transition: background-color 0.7s ease, border-color 0.7s ease;
+}
+
+/* ─── Solar body: sun by day / crescent moon by night, animated by time ────── */
+/* Position glides to the new spot as the clock advances (recomputed each min). */
+.solar-body { transition: transform 0.9s cubic-bezier(0.37, 0, 0.26, 1); }
+/* Soft entrance when the card mounts. */
+.solar-body-inner {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bodyIn 0.7s ease-out both;
+}
+@keyframes bodyIn { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: scale(1); } }
+/* Gentle halo breathing for both sun and moon. */
+.solar-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: haloPulse 3.4s ease-in-out infinite;
+}
+@keyframes haloPulse {
+  0%, 100% { transform: scale(1);    opacity: 1; }
+  50%      { transform: scale(1.22); opacity: 0.7; }
+}
+/* Sun rays rotate slowly. */
+.solar-rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 22s linear infinite;
+}
+/* Moon stars twinkle out of phase. */
+.solar-stars circle { animation: twinkle 2.6s ease-in-out infinite; }
+.solar-stars circle:nth-child(2) { animation-delay: 0.8s; }
+.solar-stars circle:nth-child(3) { animation-delay: 1.5s; }
+@keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 
 /* ─── Header (legacy rules below — overridden above) ─────────────────────── */
 .header {

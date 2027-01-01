@@ -222,15 +222,21 @@ function formatHijriDate(hijri, lang) {
 }
 
 // Schematic solar arc for the countdown card: a horizon line, the sun's daily
-// path, and a marker whose x = chronological progress and y = elevation
-// (both 0..1 from getSolarVisual). Sun above horizon → filled accent dot;
-// below → an outlined moon. Purely decorative, hidden from assistive tech.
+// path, and a body whose x = chronological progress and y = elevation (both
+// 0..1 from getSolarVisual). By day a glowing, slowly-spinning sun; by night a
+// crescent moon with twinkling stars. The body glides to its new position as
+// the clock advances (position recomputed each minute). Purely decorative and
+// hidden from assistive tech; all motion is disabled under prefers-reduced-motion.
 function SolarArc({ visual }) {
   if (!visual) return null;
   const W = 100, H = 44, pad = 7, horizon = 34, peak = 7;
   const x = pad + Math.max(0, Math.min(1, visual.markerX)) * (W - 2 * pad);
   const y = horizon - Math.max(0, Math.min(1, visual.markerY)) * (horizon - peak);
   const isMoon = visual.markerKind === 'moon';
+  const rays = Array.from({ length: 8 }, (_, i) => {
+    const a = (Math.PI / 4) * i;
+    return { x1: Math.cos(a) * 5, y1: Math.sin(a) * 5, x2: Math.cos(a) * 7.4, y2: Math.sin(a) * 7.4 };
+  });
   return (
     <svg
       className="solar-arc"
@@ -251,15 +257,93 @@ function SolarArc({ visual }) {
         x1={pad} y1={horizon} x2={W - pad} y2={horizon}
         stroke="currentColor" strokeOpacity="0.28" strokeWidth="1"
       />
-      {isMoon ? (
-        <circle cx={x} cy={y} r="3.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeOpacity="0.92" />
-      ) : (
-        <g>
-          <circle cx={x} cy={y} r="6" fill="var(--card-accent)" fillOpacity="0.22" />
-          <circle cx={x} cy={y} r="3.3" fill="var(--card-accent)" />
+      <g className="solar-body" transform={`translate(${x} ${y})`}>
+        <g className={`solar-body-inner ${isMoon ? 'is-moon' : 'is-sun'}`}>
+          {isMoon ? (
+            <>
+              <mask id="solarCrescent">
+                <circle r="3.6" fill="#fff" />
+                <circle cx="1.7" cy="-0.9" r="3.1" fill="#000" />
+              </mask>
+              <circle className="solar-halo" r="5.4" fill="currentColor" fillOpacity="0.12" />
+              <circle r="3.6" fill="currentColor" fillOpacity="0.95" mask="url(#solarCrescent)" />
+              <g className="solar-stars">
+                <circle cx="6.6" cy="-3.4" r="0.55" fill="currentColor" />
+                <circle cx="8.1" cy="0.6" r="0.45" fill="currentColor" />
+                <circle cx="5.7" cy="2.9" r="0.4" fill="currentColor" />
+              </g>
+            </>
+          ) : (
+            <>
+              <g className="solar-rays" stroke="var(--card-accent)" strokeWidth="0.85" strokeLinecap="round" strokeOpacity="0.55">
+                {rays.map((r, i) => (
+                  <line key={i} x1={r.x1} y1={r.y1} x2={r.x2} y2={r.y2} />
+                ))}
+              </g>
+              <circle className="solar-halo" r="6" fill="var(--card-accent)" fillOpacity="0.22" />
+              <circle r="3.3" fill="var(--card-accent)" />
+            </>
+          )}
         </g>
-      )}
+      </g>
     </svg>
+  );
+}
+
+// Header language switcher: a globe icon that opens a small menu of the
+// available languages. Keeps the full language control in Settings too.
+function LanguageMenu({ lang, setLang, languages, t }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const current = languages.find(l => l.id === lang);
+
+  return (
+    <div className="lang-switch" ref={ref}>
+      <button
+        type="button"
+        className={`icon-action lang-trigger ${open ? 'active' : ''}`}
+        onClick={() => setOpen(o => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${t('settings.language')}${current ? ` — ${current.nativeLabel}` : ''}`}
+        title={t('settings.language')}
+      >
+        <span className="lang-code" lang={current?.id}>{current?.shortLabel ?? '🌐'}</span>
+      </button>
+      {open && (
+        <div className="lang-menu" role="menu" aria-label={t('settings.language')}>
+          {languages.map(l => (
+            <button
+              key={l.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={l.id === lang}
+              dir={l.dir}
+              className={`lang-menu-item ${l.id === lang ? 'active' : ''}`}
+              onClick={() => { setLang(l.id); setOpen(false); }}
+            >
+              <span className="lang-menu-native">{l.nativeLabel}</span>
+              {l.id === lang && <span className="lang-menu-check" aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1351,6 +1435,7 @@ export default function App() {
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                 </svg>
               </button>
+              <LanguageMenu lang={lang} setLang={setLang} languages={languages} t={t} />
             </div>
           </div>
           <h1>{t('app.title')}</h1>
@@ -1505,6 +1590,7 @@ export default function App() {
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                   </svg>
                 </button>
+                <LanguageMenu lang={lang} setLang={setLang} languages={languages} t={t} />
               </div>
             </div>
 
@@ -1540,6 +1626,7 @@ export default function App() {
               ))}
             </div>
 
+            <div className="tab-view" key={activeTab}>
             {/* Today tab */}
             {activeTab === 'today' && (
               <div className="today-pane">
@@ -1700,6 +1787,7 @@ export default function App() {
                 onTargetChange={value => updateSetting('tasbihTarget', value)}
               />
             )}
+            </div>
           </>
         )}
 
