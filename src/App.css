@@ -1655,6 +1655,25 @@ input:checked + .slider::before { transform: translateX(20px); background: #fff;
   gap: 8px;
 }
 
+/* Error-box recovery actions reuse the welcome-actions layout so a denied
+   location or failed search always has a way out (search, locate, or back). */
+.error-actions { margin-top: 20px; }
+.welcome-actions .btn-ghost {
+  width: 100%;
+  max-width: 280px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 9px;
+  cursor: pointer;
+  border-radius: 12px;
+  transition: color 0.2s, background 0.2s, transform 0.08s ease;
+}
+.welcome-actions .btn-ghost:hover { color: var(--text-primary); background: var(--bg-card-hover); }
+.welcome-actions .btn-ghost:active { transform: scale(0.97); }
+
 /* ─── Weekly View ────────────────────────────────────────────────────────── */
 .weekly-wrap { animation: fadeUp 0.5s ease-out; }
 
