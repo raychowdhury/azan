@@ -148,7 +148,7 @@
   "settings.preview": "▶ প্রিভিউ",
   "settings.stop": "■ থামুন",
   "settings.notifications": "নামাজের নোটিফিকেশন",
-  "settings.notifications.hint": "নামাজের সময়ের আগে ব্রাউজার সতর্কতা",
+  "settings.notifications.hint": "নামাজের সময়ের আগে সতর্কতা",
   "settings.notifications.test": "পরীক্ষামূলক নোটিফিকেশন পাঠান",
   "settings.notifications.defaultReminder": "ডিফল্ট রিমাইন্ডার",
   "settings.notifications.minutesBefore": "{minutes} মিনিট আগে",

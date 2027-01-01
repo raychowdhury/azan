@@ -196,7 +196,14 @@ function formatGregorianDate(apiDate, lang) {
   const weekday = apiWeekday || new Intl.DateTimeFormat(lang === 'ar' ? 'ar' : 'en', {
     weekday: 'long',
   }).format(dateFromApiGregorian(apiDate));
-  return [weekday, apiDate?.readable].filter(Boolean).join(' · ');
+  // The API's `readable` is English-only ("01 Jan 2027") and reads out of order
+  // in RTL text. Pin calendar and digits: some Arabic regions default to Hijri.
+  const date = lang === 'ar'
+    ? new Intl.DateTimeFormat('ar-u-ca-gregory-nu-latn', {
+        day: 'numeric', month: 'long', year: 'numeric',
+      }).format(dateFromApiGregorian(apiDate))
+    : apiDate?.readable;
+  return [weekday, date].filter(Boolean).join(' · ');
 }
 
 function hijriDateForDisplay(apiDate, timings, offsetDays, now) {

@@ -148,7 +148,7 @@
   "settings.preview": "▶ Preview",
   "settings.stop": "■ Stop",
   "settings.notifications": "Prayer Notifications",
-  "settings.notifications.hint": "Browser alert before prayer time",
+  "settings.notifications.hint": "Alert before prayer time",
   "settings.notifications.test": "Send test notification",
   "settings.notifications.defaultReminder": "Default reminder",
   "settings.notifications.minutesBefore": "{minutes} min before",
