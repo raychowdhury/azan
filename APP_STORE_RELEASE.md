@@ -8,8 +8,8 @@
 - Primary language: English
 - Category: Lifestyle
 - Age rating: 4+
-- Version: `1.3.2`
-- Build: `1`
+- Version: `1.5.0`
+- Build: `2`
 
 ## Description
 
@@ -30,6 +30,17 @@ mosque,masjid,iqamah,jumuah,salah,namaz,adhan,athan,qibla,prayer,quran,muslim,is
 ## Promotional Text
 
 Find nearby mosques, get accurate prayer times worldwide, hear the Adhan — all without ads, tracking, or accounts.
+
+## What's New (1.5.0)
+
+v1.5 — A calmer, glassier look
+- A fresh sage-green design across every screen, with refined light and dark modes
+- Redesigned Today screen: a clear "Next prayer" card with a live countdown and progress to the next prayer
+- Turn any prayer's reminder on or off with a tap on its bell, right from the list
+- New frosted-glass cards, a floating navigation bar, and a soft ambient background
+- Same accurate times — private, ad-free, with offline Adhan; your data stays on your device
+
+(Note: the previous sun-tracking background is replaced by the new ambient background.)
 
 ## What's New (1.3.2)
 

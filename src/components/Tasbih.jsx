@@ -33,7 +33,7 @@ function getDhikr(id) {
 }
 
 export default function Tasbih({ target, onTargetChange }) {
-  const { t } = useT();
+  const { t, n, lang } = useT();
   const [count, setCount] = useState(() => loadNumber('tasbih.count', 0));
   const [dhikrId, setDhikrId] = useState(() => loadString('tasbih.dhikr', 'subhanallah'));
   const [sessions, setSessions] = useState(() => {
@@ -100,7 +100,7 @@ export default function Tasbih({ target, onTargetChange }) {
               className={`preset-btn ${target === preset.value ? 'active' : ''}`}
               onClick={() => onTargetChange(preset.value)}
             >
-              {preset.label}
+              {n(preset.label)}
             </button>
           ))}
         </div>
@@ -124,8 +124,8 @@ export default function Tasbih({ target, onTargetChange }) {
       </div>
 
       <button className="tasbih-button" onClick={increment}>
-        <span className="tasbih-count">{count}</span>
-        {target > 0 && <span className="tasbih-target">/ {target}</span>}
+        <span className="tasbih-count">{n(count)}</span>
+        {target > 0 && <span className="tasbih-target">/ {n(target)}</span>}
         <span className="tasbih-label">{t(`tasbih.dhikr.${dhikr.id}`)}</span>
         {target > 0 && <span className="tasbih-progress" style={{ width: `${progress}%` }} />}
       </button>
@@ -139,9 +139,9 @@ export default function Tasbih({ target, onTargetChange }) {
             <div key={`${session.completedAt}-${index}`} className="session-row">
               <span>
                 {session.dhikrLabel ? `${session.dhikrLabel} · ` : ''}
-                {session.count}{session.target > 0 ? ` / ${session.target}` : ''}
+                {n(session.count)}{session.target > 0 ? ` / ${n(session.target)}` : ''}
               </span>
-              <span>{new Date(session.completedAt).toLocaleDateString()}</span>
+              <span>{n(new Date(session.completedAt).toLocaleDateString(lang === 'bn' ? 'bn-BD' : lang === 'ar' ? 'ar' : undefined))}</span>
             </div>
           ))}
         </div>

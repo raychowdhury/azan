@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { parseTime, formatTime, pad } from '../utils/prayers';
+import { localizeDigits } from '../utils/digits';
 import { toHijri } from '../features/hijri/converter';
 import { getRamadanState } from '../features/ramadan/dateEngine';
 import {
@@ -86,11 +87,11 @@ export default function RamadanScreen({ timings, use24h = false, hijriOffset = 0
             <div style={{ ...titleStyle, marginTop: 6 }}>{t('ramadan.iftarIn')}</div>
             {iftarCountdown && (
               <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: 2, marginTop: 4 }}>
-                {pad(iftarCountdown.h)}:{pad(iftarCountdown.m)}:{pad(iftarCountdown.s)}
+                {localizeDigits(`${pad(iftarCountdown.h)}:${pad(iftarCountdown.m)}:${pad(iftarCountdown.s)}`, lang)}
               </div>
             )}
             {maghrib && (
-              <div style={subStyle}>◈ {t('ramadan.iftarAt')} {formatTime(timings.Maghrib, use24h)}</div>
+              <div style={subStyle}>◈ {t('ramadan.iftarAt')} {formatTime(timings.Maghrib, use24h, lang)}</div>
             )}
           </div>
 

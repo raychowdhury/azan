@@ -1,3 +1,5 @@
+import { localizeDigits } from './digits';
+
 export const PRAYERS = [
   { key: 'Fajr',    name: 'Fajr',    arabic: 'الفجر',  icon: '🌙', obligatory: true  },
   { key: 'Sunrise', name: 'Sunrise', arabic: 'الشروق', icon: '🌅', obligatory: false },
@@ -39,13 +41,21 @@ export function parseTime(timeStr, base = new Date()) {
   return d;
 }
 
-export function formatTime(timeStr, use24h = false) {
+export function formatTime(timeStr, use24h = false, lang) {
+  // A missing time shows an em dash rather than throwing or inventing a value.
+  if (!timeStr) return '—';
   const clean = timeStr.replace(/\s*\(.*\)/, '');
   const [h, m] = clean.split(':').map(Number);
-  if (use24h) return `${pad(h)}:${pad(m)}`;
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-  return `${h12}:${pad(m)} ${ampm}`;
+  let out;
+  if (use24h) {
+    out = `${pad(h)}:${pad(m)}`;
+  } else {
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
+    out = `${h12}:${pad(m)} ${ampm}`;
+  }
+  // Optional display-only digit localization; parsing/comparison always use ASCII.
+  return lang ? localizeDigits(out, lang) : out;
 }
 
 export function getNextPrayer(timings, now = new Date()) {

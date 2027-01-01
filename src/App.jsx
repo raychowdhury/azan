@@ -40,8 +40,9 @@ import { getRamadanState } from './features/ramadan/dateEngine';
 import { ramadanNotificationsForDay, DEFAULT_IMSAK_MINUTES } from './features/ramadan/notifications';
 import { useT } from './i18n';
 import { reportError, reportEvent } from './utils/monitoring';
-import PrayerIcon, { IconSunrise, IconMaghrib } from './components/PrayerIcon';
-import { getSolarVisual } from './utils/solar';
+import PrayerIcon from './components/PrayerIcon';
+import { localizeDigits } from './utils/digits';
+import { observeFoldLayout } from './utils/foldLayout';
 
 // City-local "now": a Date whose device-local fields equal the selected city's
 // wall-clock time, so prayer comparisons stay correct when the device sits in a
@@ -73,7 +74,6 @@ const NOTIFICATION_ID_SPAN = 300;
 const defaultSettings = {
   use24h: false,
   theme: 'light',
-  adaptiveSky: true,
   azanEnabled: false,
   azanSource: DEFAULT_ADHAN_SOURCE,
   notifEnabled: false,
@@ -146,11 +146,15 @@ function extractCoords(result, fallback) {
   return { lat, lng };
 }
 
+const VALID_THEMES = ['light', 'dark', 'system'];
+
 function mergeSettings(raw) {
   const legacyMinutes = raw?.notifMinutes ?? defaultSettings.notifMinutes;
   return {
     ...defaultSettings,
     ...raw,
+    // Unknown/legacy theme values fall back to the Dawn default (light).
+    theme: VALID_THEMES.includes(raw?.theme) ? raw.theme : defaultSettings.theme,
     azanSource: normalizeAdhanSourceId(raw?.azanSource),
     prayer: normalizePrayerSettings(raw?.prayer),
     notifications: normalizeNotificationSettings(raw?.notifications, legacyMinutes),
@@ -173,6 +177,19 @@ function dateFromApiGregorian(apiDate) {
 }
 
 function formatGregorianDate(apiDate, lang) {
+  // Bangla: render the whole date via Intl so weekday, month and digits are all
+  // in bn-BD form (the API only supplies English/Arabic weekday + readable).
+  if (lang === 'bn') {
+    try {
+      // Wrap in localizeDigits: some engines (notably iOS WebKit) format bn-BD
+      // numbers with Latin digits, so force Bangla digits for consistency.
+      return localizeDigits(new Intl.DateTimeFormat('bn-BD', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      }).format(dateFromApiGregorian(apiDate)), 'bn');
+    } catch {
+      return localizeDigits([apiDate?.gregorian?.weekday?.en, apiDate?.readable].filter(Boolean).join(' · '), 'bn');
+    }
+  }
   const apiWeekday = lang === 'ar'
     ? apiDate?.gregorian?.weekday?.ar
     : apiDate?.gregorian?.weekday?.en;
@@ -195,9 +212,68 @@ function hijriDateForDisplay(apiDate, timings, offsetDays, now) {
 }
 
 function formatHijriDate(hijri, lang) {
-  return lang === 'ar'
-    ? `${hijri.day} ${hijri.monthNameAr} ${hijri.year}`
-    : `${hijri.day} ${hijri.monthNameEn} ${hijri.year} AH`;
+  if (lang === 'ar') return `${hijri.day} ${hijri.monthNameAr} ${hijri.year}`;
+  if (lang === 'bn') {
+    return `${localizeDigits(hijri.day, 'bn')} ${hijri.monthNameBn} ${localizeDigits(hijri.year, 'bn')} হিজরি`;
+  }
+  return `${hijri.day} ${hijri.monthNameEn} ${hijri.year} AH`;
+}
+
+// Header language switcher: a globe icon that opens a small menu of the
+// available languages. Keeps the full language control in Settings too.
+function LanguageMenu({ lang, setLang, languages, t }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointer = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const current = languages.find(l => l.id === lang);
+
+  return (
+    <div className="lang-switch" ref={ref}>
+      <button
+        type="button"
+        className={`icon-action lang-trigger ${open ? 'active' : ''}`}
+        onClick={() => setOpen(o => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${t('settings.language')}${current ? ` — ${current.nativeLabel}` : ''}`}
+        title={t('settings.language')}
+      >
+        <span className="lang-code" lang={current?.id}>{current?.shortLabel ?? '🌐'}</span>
+      </button>
+      {open && (
+        <div className="lang-menu" role="menu" aria-label={t('settings.language')}>
+          {languages.map(l => (
+            <button
+              key={l.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={l.id === lang}
+              dir={l.dir}
+              className={`lang-menu-item ${l.id === lang ? 'active' : ''}`}
+              onClick={() => { setLang(l.id); setOpen(false); }}
+            >
+              <span className="lang-menu-native">{l.nativeLabel}</span>
+              {l.id === lang && <span className="lang-menu-check" aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function isScheduledPrayerNotification(notification) {
@@ -299,7 +375,7 @@ function TabIcon({ name }) {
 }
 
 export default function App() {
-  const { t, lang, setLang, languages } = useT();
+  const { t, n, lang, setLang, languages } = useT();
   const [data, setData]               = useState(null);
   const [weeklyData, setWeeklyData]   = useState(null);
   const [weeklyLoading, setWL]        = useState(false);
@@ -340,17 +416,18 @@ export default function App() {
     return () => mq.removeEventListener('change', apply);
   }, [settings.theme]);
 
-  // ── Adaptive sky visual for the countdown card (recomputed each minute via `now`) ──
-  // Sky uses the true absolute instant + coords (astronomically correct everywhere).
-  const solarVisual = React.useMemo(
-    () => getSolarVisual({
-      now,
-      coords: userCoords,
-      appearance: resolvedTheme,
-      adaptiveSky: settings.adaptiveSky !== false,
-    }),
-    [now, userCoords, resolvedTheme, settings.adaptiveSky],
-  );
+  // ── Fold / reserved-region awareness (iPhone Duo, split-screen, resize) ──────────
+  // Reflects real layout metrics onto <html> data attributes so CSS can reserve a
+  // crease gap and place navigation. Independent of timers/fetch → folding, resizing
+  // and rotating never reset app state.
+  useEffect(() => {
+    return observeFoldLayout(({ fold, navPlacement }) => {
+      const el = document.documentElement;
+      el.setAttribute('data-fold', fold);
+      el.setAttribute('data-nav-placement', navPlacement);
+    });
+  }, []);
+
 
   // ── City-local now (TIME-02): prayer comparisons use the viewed city's clock ──
   const cityTimeZone = data?.meta?.timezone || null;
@@ -951,21 +1028,6 @@ export default function App() {
             </div>
 
             <div className="setting-group">
-              <label className="setting-label">{t('settings.adaptiveSky')}</label>
-              <div className="toggle-row">
-                <button
-                  className={`theme-btn ${settings.adaptiveSky ? 'active' : ''}`}
-                  onClick={() => updateSetting('adaptiveSky', true)}
-                >{t('settings.adaptiveSky.on')}</button>
-                <button
-                  className={`theme-btn ${!settings.adaptiveSky ? 'active' : ''}`}
-                  onClick={() => updateSetting('adaptiveSky', false)}
-                >{t('settings.adaptiveSky.off')}</button>
-              </div>
-              <p className="setting-hint">{t('settings.adaptiveSky.hint')}</p>
-            </div>
-
-            <div className="setting-group">
               <label className="setting-label">{t('settings.timeFormat')}</label>
               <div className="toggle-row">
                 <button
@@ -1258,6 +1320,7 @@ export default function App() {
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                 </svg>
               </button>
+              <LanguageMenu lang={lang} setLang={setLang} languages={languages} t={t} />
             </div>
           </div>
           <h1>{t('app.title')}</h1>
@@ -1310,6 +1373,26 @@ export default function App() {
             <div className="error-icon">😕</div>
             <div className="error-title">{error}</div>
             <div className="error-hint">{t('error.searchHint')}</div>
+            <div className="welcome-actions error-actions">
+              <button className="btn btn-search" onClick={() => { setError(null); setShowSearch(true); }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                {t('search.button')}
+              </button>
+              <button className="btn-secondary" onClick={handleLocate}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="18" height="18">
+                  <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7z"/>
+                  <circle cx="12" cy="9" r="2.5"/>
+                </svg>
+                {t('search.useLocation')}
+              </button>
+              {data && (
+                <button className="btn-ghost" onClick={() => setError(null)}>
+                  {t('error.back')}
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -1392,24 +1475,7 @@ export default function App() {
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
                   </svg>
                 </button>
-              </div>
-            </div>
-
-            {/* Sun strip */}
-            <div className="sun-strip">
-              <div className="sun-item rise">
-                <div className="sun-icon"><IconSunrise size={18} /></div>
-                <div className="sun-detail">
-                  <div className="sun-label">{t('sun.sunrise')}</div>
-                  <div className="sun-time">{formatTime(data.timings.Sunrise, settings.use24h)}</div>
-                </div>
-              </div>
-              <div className="sun-item set">
-                <div className="sun-icon"><IconMaghrib size={18} /></div>
-                <div className="sun-detail">
-                  <div className="sun-label">{t('sun.sunset')}</div>
-                  <div className="sun-time">{formatTime(data.timings.Sunset, settings.use24h)}</div>
-                </div>
+                <LanguageMenu lang={lang} setLang={setLang} languages={languages} t={t} />
               </div>
             </div>
 
@@ -1421,84 +1487,61 @@ export default function App() {
                   className={`tab-btn ${activeTab === tab ? 'active' : ''}`}
                   onClick={() => handleTabChange(tab)}
                 >
-                  <TabIcon name={tab} />
+                  <span className="tab-pill"><TabIcon name={tab} /></span>
                   <span className="tab-label">{t(`tab.${tab}`)}</span>
                 </button>
               ))}
             </div>
 
+            <div className="tab-view" key={activeTab}>
             {/* Today tab */}
             {activeTab === 'today' && (
               <div className="today-pane">
                 <div className="today-grid">
                   <div className="today-col today-col-hero">
-                {/* ── Countdown Hero (top) ── */}
+                {/* ── Next-prayer hero ── */}
                 {nextPrayerData && (
-                  <div
-                    className="countdown-hero"
-                    style={{
-                      background: `linear-gradient(160deg, ${solarVisual.gradientStart} 0%, ${solarVisual.gradientEnd} 100%)`,
-                      color: solarVisual.textColor,
-                      '--card-accent': solarVisual.accentColor,
-                      '--card-track': solarVisual.trackColor,
-                    }}
-                  >
-                    <div className="countdown-hero-top-bar" />
-
-                    {/* Large glowing prayer icon */}
-                    <div className="hero-icon-wrap">
-                      <div className="hero-icon-ring" />
-                      <div className="hero-icon"><PrayerIcon name={nextPrayerData.key} size={44} /></div>
+                  <div className="countdown-hero">
+                    <div className="hero-top">
+                      <span className="hero-eyebrow">{t('countdown.nextPrayer')}</span>
+                      <span className="hero-begins">
+                        {t('countdown.beginsAt')} {formatTime(data.timings[nextPrayerData.key], settings.use24h, lang)}
+                      </span>
                     </div>
-
-                    <div className="countdown-hero-names">
-                      <span className="countdown-name-ar">{nextPrayerData.arabic}</span>
-                      <span className="countdown-name-en">{prayerLabel(t, nextPrayerData.key)}</span>
+                    <div className="hero-name">
+                      <span className="hero-name-en">{prayerLabel(t, nextPrayerData.key)}</span>
+                      <span className="hero-name-ar">{nextPrayerData.arabic}</span>
                     </div>
-                    <div className="countdown-hero-label">{t('countdown.timeRemaining')}</div>
-                    <div className="countdown-digits">
-                      <div className="digit-block">
-                        <span className="digit-num">{pad(countdown.h)}</span>
-                        <span className="digit-label">{t('countdown.hours')}</span>
-                      </div>
-                      <span className="digit-sep">:</span>
-                      <div className="digit-block">
-                        <span className="digit-num">{pad(countdown.m)}</span>
-                        <span className="digit-label">{t('countdown.minutes')}</span>
-                      </div>
-                      <span className="digit-sep">:</span>
-                      <div className="digit-block">
-                        <span className="digit-num">{pad(countdown.s)}</span>
-                        <span className="digit-label">{t('countdown.seconds')}</span>
-                      </div>
+                    <div className="hero-countdown">
+                      <span className="hero-count">
+                        {n(countdown.h)}:{n(pad(countdown.m))}:{n(pad(countdown.s))}
+                      </span>
+                      <span className="hero-remaining">
+                        {nextPrayerData.key === 'Sunrise' ? t('countdown.untilSunrise') : t('countdown.remaining')}
+                      </span>
                     </div>
-                    {/* Prayer time */}
-                    <div className="countdown-prayer-time">
-                      ◈ {t('countdown.beginsAt')} {formatTime(data.timings[nextPrayerData.key], settings.use24h)}
-                    </div>
-                    {/* Progress inside hero */}
                     {progress && (
-                      <div className="countdown-progress">
-                        <div className="countdown-progress-fill" style={{ width: `${progress.progress}%` }} />
-                      </div>
-                    )}
-                    {progress && (
-                      <div className="countdown-progress-labels">
-                        <span>{progress.prevKey}</span>
-                        <span>{Math.round(progress.progress)}%</span>
-                        <span>{progress.nextKey}</span>
-                      </div>
+                      <>
+                        <div className="hero-progress">
+                          <div className="hero-progress-fill" style={{ width: `${progress.progress}%` }} />
+                        </div>
+                        <div className="hero-endpoints">
+                          <span>{prayerLabel(t, progress.prevKey)} · {formatTime(data.timings[progress.prevKey], settings.use24h, lang)}</span>
+                          <span>{prayerLabel(t, progress.nextKey)} · {formatTime(data.timings[progress.nextKey], settings.use24h, lang)}</span>
+                        </div>
+                      </>
                     )}
                   </div>
                 )}
                   </div>
                   <div className="today-col today-col-list">
 
-                {/* Section divider */}
-                <div className="section-divider">
-                  <span className="div-line" />
-                  <span className="div-icon">☽</span>
-                  <span className="div-line" />
+                {/* Today's prayers heading + see-week link */}
+                <div className="today-list-head">
+                  <h2 className="today-list-title">{t('today.prayersTitle')}</h2>
+                  <button type="button" className="see-week-link" onClick={() => handleTabChange('weekly')}>
+                    {t('today.seeWeek')}
+                  </button>
                 </div>
 
                 {/* Prayer cards */}
@@ -1506,6 +1549,8 @@ export default function App() {
                   {PRAYERS.map(p => {
                     const isNext   = p.key === nextPrayer;
                     const isActive = p.key === activePrayer;
+                    const cfg      = settings.notifications[p.key];
+                    const alertOn  = !!cfg?.enabled;
                     return (
                       <div
                         key={p.key}
@@ -1516,30 +1561,35 @@ export default function App() {
                           <div>
                             <div className="prayer-name">
                               {prayerLabel(t, p.key)}
-                              {isNext && <span className="next-badge">{t('label.next')}</span>}
-                              {isActive && !isNext && <span className="active-badge">{t('label.current')}</span>}
+                              {isNext && p.obligatory && <span className="next-badge">{t('label.next')}</span>}
+                              {isActive && !isNext && p.obligatory && <span className="active-badge">{t('label.current')}</span>}
                             </div>
                             <div className="prayer-arabic">{p.arabic}</div>
                           </div>
                         </div>
-                        <div className="prayer-time">
-                          {formatTime(data.timings[p.key], settings.use24h)}
+                        <div className="prayer-right">
+                          <div className="prayer-time">
+                            {formatTime(data.timings[p.key], settings.use24h, lang)}
+                          </div>
+                          {cfg && (
+                            <button
+                              type="button"
+                              className={`prayer-bell ${alertOn ? 'on' : ''}`}
+                              aria-pressed={alertOn}
+                              aria-label={t(alertOn ? 'prayer.alertOn' : 'prayer.alertOff', { prayer: prayerLabel(t, p.key) })}
+                              onClick={() => updatePrayerNotification(p.key, { enabled: !alertOn })}
+                            >
+                              <svg viewBox="0 0 24 24" width="18" height="18" fill={alertOn ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                                {!alertOn && <line x1="3" y1="3" x2="21" y2="21" stroke="currentColor" strokeWidth="1.6" />}
+                              </svg>
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
                   })}
-                </div>
-
-                {/* Azan status bar */}
-                <div className="azan-status">
-                  <span className={`azan-dot ${settings.azanEnabled ? 'on' : 'off'}`} />
-                  <span>
-                    {settings.azanEnabled ? t('azan.statusOn') : t('azan.statusOff')}
-                    {settings.notifEnabled ? ' ' + t('azan.notifSuffix', { minutes: settings.notifMinutes }) : ''}
-                  </span>
-                  <button className="azan-settings-link" onClick={() => setShowSettings(true)}>
-                    {t('azan.configure')}
-                  </button>
                 </div>
                   </div>
                 </div>
@@ -1553,6 +1603,7 @@ export default function App() {
                 loading={weeklyLoading}
                 use24h={settings.use24h}
                 t={t}
+                lang={lang}
               />
             )}
 
@@ -1589,6 +1640,7 @@ export default function App() {
                 onTargetChange={value => updateSetting('tasbihTarget', value)}
               />
             )}
+            </div>
           </>
         )}
 
