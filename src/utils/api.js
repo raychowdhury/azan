@@ -41,9 +41,19 @@ export function weeklyMonths(now = new Date()) {
   return months;
 }
 
-async function fetchCalendar(endpoint, baseParams, errMsg) {
+// The 7 days starting at `now`, matched on the full date. Pass the city-local
+// "now": near midnight the city can be a day ahead of or behind the device.
+export function weekFrom(days, now = new Date()) {
+  if (!Array.isArray(days)) return [];
+  const pad = (n) => String(n).padStart(2, '0');
+  const key = `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`;
+  const start = Math.max(0, days.findIndex((d) => d.date.gregorian.date === key));
+  return days.slice(start, start + 7);
+}
+
+async function fetchCalendar(endpoint, baseParams, errMsg, now) {
   const days = [];
-  for (const { month, year } of weeklyMonths()) {
+  for (const { month, year } of weeklyMonths(now)) {
     const params = new URLSearchParams({ ...baseParams, month, year });
     try {
       const data = await request(`${endpoint}?${params}`, errMsg);
@@ -56,12 +66,12 @@ async function fetchCalendar(endpoint, baseParams, errMsg) {
   return days;
 }
 
-export async function fetchWeeklyByCity(city, country, method, school = '0') {
-  return fetchCalendar(`${BASE}/calendarByCity`, { city, country: country || '', method, school }, 'Could not fetch weekly prayer times.');
+export async function fetchWeeklyByCity(city, country, method, school = '0', now = new Date()) {
+  return fetchCalendar(`${BASE}/calendarByCity`, { city, country: country || '', method, school }, 'Could not fetch weekly prayer times.', now);
 }
 
-export async function fetchWeeklyByCoords(lat, lng, method, school = '0') {
-  return fetchCalendar(`${BASE}/calendar`, { latitude: lat, longitude: lng, method, school }, 'Could not fetch weekly prayer times.');
+export async function fetchWeeklyByCoords(lat, lng, method, school = '0', now = new Date()) {
+  return fetchCalendar(`${BASE}/calendar`, { latitude: lat, longitude: lng, method, school }, 'Could not fetch weekly prayer times.', now);
 }
 
 // Nominatim (OpenStreetMap) city autocomplete. Free, no API key.

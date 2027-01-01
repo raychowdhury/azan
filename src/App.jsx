@@ -379,6 +379,7 @@ export default function App() {
   const [data, setData]               = useState(null);
   const [weeklyData, setWeeklyData]   = useState(null);
   const [weeklyLoading, setWL]        = useState(false);
+  const weeklyRequest                 = useRef(0);
   const [loading, setLoading]         = useState(false);
   const [error, setError]             = useState(null);
   const [cityInput, setCityInput]     = useState('');
@@ -874,6 +875,7 @@ export default function App() {
   }
 
   async function loadWeekly(params) {
+    const request = ++weeklyRequest.current;
     setWL(true);
     try {
       let result;
@@ -882,14 +884,16 @@ export default function App() {
       const school = madhabToApiSchool(settings.prayer.madhab);
       if (!params) throw new Error('No location');
       if (params.type === 'city') {
-        result = await fetchWeeklyByCity(params.city, params.country, method, school);
+        result = await fetchWeeklyByCity(params.city, params.country, method, school, cityNow);
       } else {
-        result = await fetchWeeklyByCoords(params.lat, params.lng, method, school);
+        result = await fetchWeeklyByCoords(params.lat, params.lng, method, school, cityNow);
         coords = { lat: params.lat, lng: params.lng };
       }
+      // A newer load (another city or method) supersedes this one.
+      if (request !== weeklyRequest.current) return;
       setWeeklyData(buildComputedDays(result, coords, settings.prayer));
     } catch {} finally {
-      setWL(false);
+      if (request === weeklyRequest.current) setWL(false);
     }
   }
 
@@ -946,13 +950,26 @@ export default function App() {
   const showRamadanTab = hijriMonthNow === 9 || hijriMonthNow === 10;
   const tabList = ['today', 'weekly', ...(showRamadanTab ? ['ramadan'] : []), 'qibla', 'mosques', 'tasbih'];
 
+  // Weekly times belong to one place and one set of calculation settings. Drop
+  // them when either changes, or Weekly shows the previous city's times.
+  function reloadWeekly() {
+    weeklyRequest.current += 1;
+    setWeeklyData(null);
+    setWL(false);
+    if (activeTab === 'weekly' && lastSearch) loadWeekly(lastSearch);
+  }
+  const placeKey = lastSearch
+    ? [lastSearch.type, lastSearch.city, lastSearch.country, lastSearch.lat, lastSearch.lng].join('|')
+    : '';
+  useEffect(() => { reloadWeekly(); }, [placeKey]);
+
   useEffect(() => {
     if (!showRamadanTab && activeTab === 'ramadan') setActiveTab('today');
   }, [showRamadanTab, activeTab]);
 
   useEffect(() => {
     if (lastSearch) performSearch(lastSearch, false);
-    if (activeTab === 'weekly' && lastSearch) loadWeekly(lastSearch);
+    reloadWeekly();
   }, [
     settings.prayer.methodId,
     settings.prayer.madhab,
@@ -1601,6 +1618,7 @@ export default function App() {
               <WeeklyView
                 weeklyData={weeklyData}
                 loading={weeklyLoading}
+                now={cityNow}
                 use24h={settings.use24h}
                 t={t}
                 lang={lang}
